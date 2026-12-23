@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 import java.io.IOException
 import java.net.ConnectException

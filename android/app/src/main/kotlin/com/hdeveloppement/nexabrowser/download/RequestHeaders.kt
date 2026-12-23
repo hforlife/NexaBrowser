@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 import android.content.Context
 import android.util.Log

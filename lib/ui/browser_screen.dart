@@ -129,6 +129,8 @@ class BrowserScreen extends StatelessWidget {
     }
     messenger.showSnackBar(SnackBar(
       content: Text('Téléchargement de « $name »'),
+      // Avec un bouton, Flutter garderait le message affiché jusqu'à ce qu'on le ferme
+      persist: false,
       action: SnackBarAction(
         label: 'Voir',
         onPressed: () => navigator.push(

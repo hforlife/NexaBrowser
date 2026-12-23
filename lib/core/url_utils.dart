@@ -27,6 +27,19 @@ class UrlUtils {
     return '${engine.queryUrl}${Uri.encodeQueryComponent(text)}';
   }
 
+  static final RegExp _webLinkInText = RegExp(r'https?://[^\s<>"«»]+', caseSensitive: false);
+  static final RegExp _trailingPunctuation = RegExp(r"[.,;:!?)\]}'’]+$");
+
+  /// Texte partagé vers l'app (« Regarde ça https://site.ml/page ! ») :
+  /// premier lien web qu'il contient, ou null s'il n'en contient pas.
+  static String? extractSharedUrl(String text) {
+    final RegExpMatch? match = _webLinkInText.firstMatch(text);
+    if (match == null) return null;
+    final String url = match.group(0)!.replaceFirst(_trailingPunctuation, '');
+    final Uri? uri = Uri.tryParse(url);
+    return uri != null && uri.host.isNotEmpty ? url : null;
+  }
+
   /// Hôte d'une URL en minuscules, sans « www. » (chaîne vide si invalide).
   static String hostOf(String? url) {
     if (url == null || url.isEmpty) return '';

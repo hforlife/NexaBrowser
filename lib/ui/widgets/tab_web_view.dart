@@ -8,9 +8,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_scope.dart';
 import '../../core/constants.dart';
+import '../../core/intent_uri.dart';
 import '../../core/theme.dart';
 import '../../models/detected_media.dart';
 import '../../services/adblock/adblock_service.dart';
+import '../../services/link_service.dart';
 import '../../services/media_detector.dart';
 import '../../services/settings_service.dart';
 import '../../state/browser_controller.dart';
@@ -55,10 +57,18 @@ class _TabWebViewState extends State<TabWebView> {
   late final SettingsService _settings;
   late final AdblockService _adblock;
   late final BrowserController _browser;
+  late final LinkService _links;
   PullToRefreshController? _pullToRefresh;
   final PageLoadStats _stats = PageLoadStats();
 
   bool _showStartPage = true;
+  bool _discarded = false;
+  int _generation = 0;
+
+  /// Adresse que la WebView charge à sa création. Gardée dans l'état (et non
+  /// prise une seule fois) : si la plateforme recrée la vue, elle la recharge
+  /// au lieu de rester blanche.
+  String? _initialUrl;
   bool _lastAdblock = true;
   bool _lastDesktop = false;
   bool _initialized = false;
@@ -80,11 +90,17 @@ class _TabWebViewState extends State<TabWebView> {
     _settings = scope.settings;
     _adblock = scope.adblock;
     _browser = scope.browser;
+    _links = scope.links;
     _lastAdblock = _settings.adblockEnabled;
     _lastDesktop = _settings.desktopMode;
     _showStartPage = _tab.isStartPage;
+    _discarded = _tab.isDiscarded;
+    _generation = _tab.webViewGeneration;
 
-    if (!_showStartPage) _pullToRefresh = _createPullToRefresh();
+    if (_hasWebView) {
+      _pullToRefresh = _createPullToRefresh();
+      _takePendingUrl();
+    }
 
     _tab.addListener(_onTabChanged);
     _settings.addListener(_onSettingsChanged);
@@ -97,16 +113,30 @@ class _TabWebViewState extends State<TabWebView> {
     super.dispose();
   }
 
-  /// On ne reconstruit que si on bascule entre accueil et WebView
-  /// (reconstruire la WebView à chaque progression serait inutile).
+  /// Une WebView existe : ni page d'accueil, ni onglet déchargé.
+  bool get _hasWebView => !_showStartPage && !_discarded;
+
+  /// On ne reconstruit que si la WebView apparaît, disparaît ou doit être
+  /// recréée (reconstruire à chaque progression de chargement serait inutile).
   void _onTabChanged() {
-    if (_tab.isStartPage != _showStartPage && mounted) {
-      setState(() {
-        _showStartPage = _tab.isStartPage;
-        // Un contrôleur « tirer pour actualiser » neuf pour chaque nouvelle WebView
-        _pullToRefresh = _showStartPage ? null : _createPullToRefresh();
-      });
-    }
+    final bool changed = _tab.isStartPage != _showStartPage ||
+        _tab.isDiscarded != _discarded ||
+        _tab.webViewGeneration != _generation;
+    if (!changed || !mounted) return;
+    setState(() {
+      _showStartPage = _tab.isStartPage;
+      _discarded = _tab.isDiscarded;
+      _generation = _tab.webViewGeneration;
+      // Un contrôleur « tirer pour actualiser » neuf pour chaque nouvelle WebView
+      _pullToRefresh = _hasWebView ? _createPullToRefresh() : null;
+      if (_hasWebView) _takePendingUrl();
+    });
+  }
+
+  /// La page à ouvrir devient l'adresse de départ de la nouvelle WebView.
+  void _takePendingUrl() {
+    _initialUrl = _tab.pendingUrl;
+    _tab.pendingUrl = null;
   }
 
   PullToRefreshController _createPullToRefresh() => PullToRefreshController(
@@ -132,7 +162,12 @@ class _TabWebViewState extends State<TabWebView> {
     return InAppWebViewSettings(
       javaScriptEnabled: true,
       useShouldInterceptRequest: _interceptionEnabled,
-      useOnLoadResource: _settings.mediaDetection,
+      // Avec l'interception (Android), chaque requête est déjà vue par Dart :
+      // un second signalement par ressource doublerait les allers-retours.
+      useOnLoadResource: _settings.mediaDetection && !_interceptionEnabled,
+      // Moteur de rendu arrêté (manque de mémoire) : on recrée la page au lieu
+      // de laisser Android fermer toute l'app
+      useOnRenderProcessGone: true,
       useOnDownloadStart: true,
       useShouldOverrideUrlLoading: true,
       // Navigation privée : pas de cache. On n'utilise PAS « incognito » :
@@ -164,10 +199,14 @@ class _TabWebViewState extends State<TabWebView> {
     if (_showStartPage) {
       return StartPage(isPrivate: _tab.isPrivate, onSubmit: _browser.openInput);
     }
+    // Onglet déchargé : jamais affiché (l'onglet affiché est toujours rechargé)
+    if (_discarded) return const SizedBox.shrink();
 
     return InAppWebView(
-      key: ValueKey<String>('webview-${_tab.id}'),
+      // Une génération neuve = une WebView neuve (après arrêt du moteur de rendu)
+      key: ValueKey<String>('webview-${_tab.id}-$_generation'),
       initialSettings: _buildSettings(),
+      initialUrlRequest: _initialUrl == null ? null : URLRequest(url: WebUri(_initialUrl!)),
       pullToRefreshController: _pullToRefresh,
       initialUserScripts: UnmodifiableListView<UserScript>([
         UserScript(
@@ -185,7 +224,7 @@ class _TabWebViewState extends State<TabWebView> {
             return null;
           },
         );
-        // Charge l'URL demandée depuis la page d'accueil / la barre d'adresse
+        // Adresse demandée pendant la création de la vue (sinon : _initialUrl)
         final String? url = _tab.pendingUrl;
         _tab.pendingUrl = null;
         if (url != null) controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -206,6 +245,16 @@ class _TabWebViewState extends State<TabWebView> {
         final String? cosmeticCss = _settings.adblockEnabled ? _adblock.cosmeticCssFor(_tab.site) : null;
         if (cosmeticCss != null) await controller.injectCSSCode(source: cosmeticCss);
         await _browser.recordVisit(_tab);
+      },
+      onRenderProcessGone: (InAppWebViewController controller, RenderProcessGoneDetail detail) {
+        final bool shown = _browser.current == _tab;
+        debugPrint('Moteur de rendu arrêté (plantage : ${detail.didCrash}) · onglet ${_tab.id}');
+        _browser.onRendererGone(_tab);
+        if (shown && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('La page a été rechargée : le téléphone manquait de mémoire.'),
+          ));
+        }
       },
       onReceivedError: (InAppWebViewController controller, WebResourceRequest request,
           WebResourceError error) {
@@ -311,14 +360,8 @@ class _TabWebViewState extends State<TabWebView> {
 
   /// WhatsApp, téléphone, e-mail, intent:// Android…
   Future<void> _openExternal(WebUri uri, InAppWebViewController controller) async {
-    if (uri.scheme == 'intent') {
-      // intent://…#Intent;…;S.browser_fallback_url=https%3A%2F%2F…;end
-      final RegExpMatch? fallback =
-          RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(uri.toString());
-      if (fallback != null) {
-        final String url = Uri.decodeComponent(fallback.group(1)!);
-        await controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
-      }
+    if (uri.scheme == IntentUri.scheme) {
+      await _openIntentUri(uri.toString(), controller);
       return;
     }
     bool opened;
@@ -328,7 +371,29 @@ class _TabWebViewState extends State<TabWebView> {
     } catch (_) {
       opened = false;
     }
-    if (opened || !mounted) return;
+    if (!opened) _showNoAppMessage();
+  }
+
+  /// intent://… : l'app si elle est installée, sinon la page de secours du site,
+  /// sinon la fiche Play Store de l'app (comme Chrome).
+  Future<void> _openIntentUri(String intentUri, InAppWebViewController controller) async {
+    if (await _links.openIntentUri(intentUri)) return;
+    final String? fallback = IntentUri.fallbackUrl(intentUri);
+    if (fallback != null) {
+      await controller.loadUrl(urlRequest: URLRequest(url: WebUri(fallback)));
+      return;
+    }
+    final String? packageName = IntentUri.packageName(intentUri);
+    if (packageName != null) {
+      if (await _links.openStore(packageName)) return;
+      await controller.loadUrl(urlRequest: URLRequest(url: WebUri(IntentUri.storeWebUrl(packageName))));
+      return;
+    }
+    _showNoAppMessage();
+  }
+
+  void _showNoAppMessage() {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Aucune application ne peut ouvrir ce lien.')),
     );

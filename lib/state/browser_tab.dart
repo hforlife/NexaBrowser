@@ -10,8 +10,20 @@ import '../models/detected_media.dart';
 
 /// État d'un onglet. La WebView elle-même vit dans le widget [TabWebView].
 class BrowserTab extends ChangeNotifier {
-  BrowserTab({required this.id, this.isPrivate = false, String? initialUrl}) {
+  BrowserTab({required this.id, this.isPrivate = false, String? initialUrl, String? title}) {
     _setUrl(initialUrl ?? '');
+    _title = title ?? '';
+  }
+
+  /// Onglet rouvert au démarrage : déchargé, sa page ne sera chargée
+  /// qu'au moment où l'utilisateur l'affiche.
+  BrowserTab.restored({required this.id, required String url, String? title}) : isPrivate = false {
+    _setUrl(url);
+    _title = title ?? '';
+    if (!isStartPage) {
+      _discarded = true;
+      pendingUrl = url;
+    }
   }
 
   /// Délai de regroupement des mises à jour du compteur de pubs bloquées
@@ -35,6 +47,12 @@ class BrowserTab extends ChangeNotifier {
   bool _canGoForward = false;
   int _blockedCount = 0;
   Timer? _blockedNotifyTimer;
+  bool _discarded = false;
+  int _webViewGeneration = 0;
+
+  /// Rang du dernier affichage (attribué par le contrôleur, croissant) :
+  /// les onglets affichés le moins récemment sont déchargés en premier.
+  int lastActiveOrder = 0;
 
   /// Médias trouvés sur la page courante (clé = URL, sans doublon).
   final LinkedHashMap<String, DetectedMedia> _media = LinkedHashMap();
@@ -55,6 +73,14 @@ class BrowserTab extends ChangeNotifier {
   bool get canGoForward => _canGoForward;
   int get blockedCount => _blockedCount;
   List<DetectedMedia> get media => _media.values.toList(growable: false);
+
+  /// Onglet déchargé : sa WebView est détruite pour libérer la mémoire,
+  /// la page sera rechargée ([pendingUrl]) quand il sera de nouveau affiché.
+  bool get isDiscarded => _discarded;
+
+  /// Change à chaque fois que la WebView doit être recréée (moteur de rendu arrêté) :
+  /// sert de clé au widget, qui reconstruit alors une WebView neuve.
+  int get webViewGeneration => _webViewGeneration;
 
   /// Vrai tant qu'aucune page n'est ouverte : on affiche la page d'accueil.
   bool get isStartPage => _url.isEmpty;
@@ -127,8 +153,49 @@ class BrowserTab extends ChangeNotifier {
     return true;
   }
 
+  /// Détruit la WebView (mémoire libérée). L'adresse et le titre sont gardés,
+  /// la page est rechargée par [reactivate]. Sans effet sur la page d'accueil.
+  void discard() {
+    if (_discarded || isStartPage) return;
+    _discarded = true;
+    _resetPageState();
+    notifyListeners();
+  }
+
+  /// L'onglet est de nouveau affiché : une WebView neuve recharge la page.
+  void reactivate() {
+    if (!_discarded) return;
+    _discarded = false;
+    _webViewGeneration++;
+    notifyListeners();
+  }
+
+  /// Le moteur de rendu de la page s'est arrêté (manque de mémoire, plantage) :
+  /// la WebView est inutilisable, on en recrée une qui recharge la page.
+  void recreateWebView() {
+    if (isStartPage) return;
+    _discarded = false;
+    _resetPageState();
+    _webViewGeneration++;
+    notifyListeners();
+  }
+
+  /// WebView abandonnée : la page en cours sera rechargée par la suivante.
+  void _resetPageState() {
+    webController = null;
+    pendingUrl = _url;
+    _isLoading = false;
+    _progress = 0;
+    _canGoBack = false;
+    _canGoForward = false;
+    _blockedCount = 0;
+    _media.clear();
+  }
+
   /// Retour à la page d'accueil de l'onglet.
   void resetToStartPage() {
+    _discarded = false;
+    pendingUrl = null;
     _setUrl('');
     _title = '';
     _progress = 0;

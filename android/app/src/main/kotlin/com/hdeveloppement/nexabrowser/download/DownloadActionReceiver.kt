@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -7,9 +7,9 @@ import android.content.Intent
 /** Boutons des notifications : Pause, Reprendre / Réessayer, Annuler. */
 class DownloadActionReceiver : BroadcastReceiver() {
     companion object {
-        const val ACTION_PAUSE = "com.nexa.nexa_browser.download.PAUSE"
-        const val ACTION_RESUME = "com.nexa.nexa_browser.download.RESUME"
-        const val ACTION_CANCEL = "com.nexa.nexa_browser.download.CANCEL"
+        const val ACTION_PAUSE = "com.hdeveloppement.nexabrowser.download.PAUSE"
+        const val ACTION_RESUME = "com.hdeveloppement.nexabrowser.download.RESUME"
+        const val ACTION_CANCEL = "com.hdeveloppement.nexabrowser.download.CANCEL"
         const val EXTRA_ID = "id"
     }
 

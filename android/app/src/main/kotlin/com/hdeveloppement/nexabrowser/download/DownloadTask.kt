@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 /** États d'un téléchargement. [wireName] est la valeur échangée avec Dart. */
 enum class DownloadStatus(val wireName: String) {

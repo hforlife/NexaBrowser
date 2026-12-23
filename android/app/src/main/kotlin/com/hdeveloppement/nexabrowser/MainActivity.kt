@@ -1,9 +1,10 @@
-package com.nexa.nexa_browser
+package com.hdeveloppement.nexabrowser
 
-import com.nexa.nexa_browser.download.DownloadChannel
-import com.nexa.nexa_browser.download.DownloadEngine
-import com.nexa.nexa_browser.download.DownloadPermissions
-import com.nexa.nexa_browser.download.PermissionRequester
+import com.hdeveloppement.nexabrowser.download.DownloadChannel
+import com.hdeveloppement.nexabrowser.download.DownloadEngine
+import com.hdeveloppement.nexabrowser.download.DownloadPermissions
+import com.hdeveloppement.nexabrowser.download.PermissionRequester
+import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -14,6 +15,7 @@ class MainActivity : FlutterActivity(), PermissionRequester {
 
     private var downloadChannel: DownloadChannel? = null
     private var networkChannel: NetworkChannel? = null
+    private var linksChannel: LinksChannel? = null
     private var pendingPermissionResult: ((Map<String, Boolean>) -> Unit)? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -22,6 +24,15 @@ class MainActivity : FlutterActivity(), PermissionRequester {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         downloadChannel = DownloadChannel(messenger, this)
         networkChannel = NetworkChannel(applicationContext, messenger)
+        // Lien qui a lancé l'app (NexaBrowser choisi pour ouvrir un lien)
+        linksChannel = LinksChannel(applicationContext, messenger).also { it.handleIntent(intent) }
+    }
+
+    /** App déjà ouverte (launchMode singleTask) : un nouveau lien arrive. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        linksChannel?.handleIntent(intent)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,6 +40,8 @@ class MainActivity : FlutterActivity(), PermissionRequester {
         downloadChannel = null
         networkChannel?.dispose()
         networkChannel = null
+        linksChannel?.dispose()
+        linksChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

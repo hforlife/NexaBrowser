@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 /** Noms de fichiers : nettoyage, extension, unicité. */
 internal object FileNames {

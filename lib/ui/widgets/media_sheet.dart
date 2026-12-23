@@ -68,14 +68,7 @@ class _MediaTile extends StatelessWidget {
         MediaKind.stream => Icons.live_tv_outlined,
       };
 
-  /// Nom de fichier lisible : titre de la page + extension.
-  String get _fileName {
-    final String title = (media.pageTitle ?? '').trim();
-    final String base = title.isNotEmpty ? title : UrlUtils.fileNameFromUrl(media.url);
-    final String withoutExt =
-        base.toLowerCase().endsWith(media.extension) ? base : '$base${media.extension}';
-    return UrlUtils.sanitizeFileName(withoutExt);
-  }
+  String get _fileName => media.suggestedFileName;
 
   Future<void> _download(BuildContext context) async {
     final AppScope scope = AppScope.of(context);
@@ -99,6 +92,8 @@ class _MediaTile extends StatelessWidget {
     navigator.pop();
     messenger.showSnackBar(SnackBar(
       content: const Text('Téléchargement lancé'),
+      // Avec un bouton, Flutter garderait le message affiché jusqu'à ce qu'on le ferme
+      persist: false,
       action: SnackBarAction(
         label: 'Voir',
         onPressed: () => navigator.push(
