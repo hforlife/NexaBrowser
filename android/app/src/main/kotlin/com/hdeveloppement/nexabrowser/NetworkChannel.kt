@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser
+package com.hdeveloppement.nexabrowser
 
 import android.content.Context
 import android.net.ConnectivityManager

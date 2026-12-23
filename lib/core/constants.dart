@@ -9,6 +9,11 @@ class AppConstants {
   /// Nombre maximum d'onglets ouverts (chaque WebView consomme de la mémoire).
   static const int maxTabs = 12;
 
+  /// Nombre maximum de pages gardées chargées en mémoire (onglet affiché compris).
+  /// Au-delà, les onglets les moins récemment affichés sont déchargés et leur
+  /// page est rechargée quand on y revient (téléphones de 2 à 3 Go de mémoire).
+  static const int maxLiveWebViews = 3;
+
   /// Nombre maximum de médias retenus par page (protège la mémoire).
   static const int maxMediaPerPage = 50;
 

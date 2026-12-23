@@ -19,19 +19,12 @@ class StartPage extends StatefulWidget {
 class _StartPageState extends State<StartPage> {
   static const int _maxTiles = 8;
 
-  final TextEditingController _search = TextEditingController();
   Future<List<SiteEntry>>? _bookmarks;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _bookmarks ??= AppScope.of(context).db.bookmarks();
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
   }
 
   @override
@@ -67,18 +60,8 @@ class _StartPageState extends State<StartPage> {
               style: text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
             ),
           ],
-          const SizedBox(height: 24),
-          TextField(
-            controller: _search,
-            textInputAction: TextInputAction.go,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher ou saisir une adresse',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onSubmitted: widget.onSubmit,
-          ),
-          const SizedBox(height: 28),
+          // Pas de champ de recherche ici : la barre d'adresse juste au-dessus en sert
+          const SizedBox(height: 32),
           FutureBuilder<List<SiteEntry>>(
             future: _bookmarks,
             builder: (BuildContext context, AsyncSnapshot<List<SiteEntry>> snapshot) {

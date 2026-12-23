@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,7 +18,7 @@ internal class DownloadNotifier(private val context: Context) {
 
         private const val CHANNEL_PROGRESS = "downloads_progress"
         private const val CHANNEL_RESULT = "downloads_result"
-        private const val GROUP_ACTIVE = "com.nexa.nexa_browser.DOWNLOADS_ACTIVE"
+        private const val GROUP_ACTIVE = "com.hdeveloppement.nexabrowser.DOWNLOADS_ACTIVE"
         private const val TASK_ID_BASE = 1_000
         private const val TASK_ID_RANGE = 1_000_000
         private const val PERCENT = 100

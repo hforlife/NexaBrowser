@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'services/adblock/adblock_service.dart';
 import 'services/database_service.dart';
 import 'services/download_service.dart';
+import 'services/link_service.dart';
 import 'services/settings_service.dart';
 import 'state/browser_controller.dart';
 
@@ -15,6 +16,7 @@ class AppScope extends InheritedWidget {
     required this.adblock,
     required this.downloads,
     required this.browser,
+    required this.links,
     required super.child,
   });
 
@@ -23,6 +25,7 @@ class AppScope extends InheritedWidget {
   final AdblockService adblock;
   final DownloadService downloads;
   final BrowserController browser;
+  final LinkService links;
 
   static AppScope of(BuildContext context) {
     final AppScope? scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

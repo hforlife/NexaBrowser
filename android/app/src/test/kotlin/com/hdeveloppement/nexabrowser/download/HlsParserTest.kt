@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -24,7 +24,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -41,6 +41,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Navigateur par défaut : ouvre les liens web touchés dans les autres apps -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="http"/>
+                <data android:scheme="https"/>
+            </intent-filter>
+            <!-- « Partager » un lien ou un texte vers NexaBrowser -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
         <!-- Téléchargements en arrière-plan -->
@@ -61,6 +75,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/download_paths"/>
         </provider>
+        <!-- Moteur graphique Skia au lieu d'Impeller (Flutter 3.38). Avec Impeller en
+             OpenGL (puces graphiques d'entrée de gamme, émulateur) et les WebView en
+             composition hybride, l'écran restait noir au retour dans l'app après la
+             fermeture d'une page (11 fois sur 12 sur émulateur ; jamais avec Skia).
+             Flutter annonce la fin de cette option : à revérifier à chaque mise à jour
+             de Flutter (scénario : ouvrir une page, Accueil, quitter l'app, y revenir). -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

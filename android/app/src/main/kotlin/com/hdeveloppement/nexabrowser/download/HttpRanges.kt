@@ -1,4 +1,4 @@
-package com.nexa.nexa_browser.download
+package com.hdeveloppement.nexabrowser.download
 
 /** Lecture de l'en-tête « Content-Range » (reprise des téléchargements). */
 internal object HttpRanges {

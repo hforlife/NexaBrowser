@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_scope.dart';
 import 'core/constants.dart';
@@ -13,9 +14,12 @@ import 'services/adblock/blocklist_auto_updater.dart';
 import 'services/adblock/site_exceptions.dart';
 import 'services/database_service.dart';
 import 'services/download_service.dart';
+import 'services/link_service.dart';
 import 'services/network_info.dart';
 import 'services/settings_service.dart';
+import 'state/app_lifecycle_handler.dart';
 import 'state/browser_controller.dart';
+import 'state/tab_session_store.dart';
 import 'ui/browser_screen.dart';
 
 Future<void> main() async {
@@ -43,7 +47,23 @@ Future<void> main() async {
   final DownloadService downloads = DownloadService(settings);
   await downloads.load();
 
-  final BrowserController browser = BrowserController(db: db, settings: settings);
+  // Onglets de la dernière fois (seule la page affichée est rechargée)
+  final TabSessionStore sessionStore = TabSessionStore(await SharedPreferences.getInstance());
+  final BrowserController browser = BrowserController(
+    db: db,
+    settings: settings,
+    sessionStore: sessionStore,
+    session: sessionStore.load(),
+  );
+  final AppLifecycleHandler lifecycle = AppLifecycleHandler(browser)..attach();
+
+  // Lien touché dans une autre app (NexaBrowser navigateur par défaut) ou texte partagé.
+  // Le lien de démarrage s'ouvre tout de suite (aucune page n'est encore créée) ;
+  // les suivants attendent que l'app soit revenue au premier plan.
+  final LinkService links = LinkService();
+  final String? initialLink = await links.start();
+  if (initialLink != null) browser.openIncoming(initialLink);
+  links.incoming.listen(lifecycle.openLink);
 
   runApp(AppScope(
     db: db,
@@ -51,6 +71,7 @@ Future<void> main() async {
     adblock: adblock,
     downloads: downloads,
     browser: browser,
+    links: links,
     child: const NexaBrowserApp(),
   ));
 }
