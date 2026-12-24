@@ -24,6 +24,33 @@ class AppTheme {
 
   /// Couleurs des initiales des raccourcis : une par site, toujours la même.
   static Color monogramColor(String key, Brightness brightness) {
+    final List<Color> palette = _monogramPalette(brightness);
+    int hash = 0;
+    for (final int unit in key.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return palette[hash % palette.length];
+  }
+
+  /// Couleur d'un groupe d'onglets (même palette que les initiales des sites).
+  static Color groupColor(int index, Brightness brightness) =>
+      _monogramPalette(brightness)[index % _monogramPalette(brightness).length];
+
+  /// Fond de l'accueil et de l'écran des onglets : une lueur violette radiale
+  /// qui part du haut à gauche et se fond dans la couleur de fond.
+  static Gradient backgroundGradient(Brightness brightness) {
+    final bool dark = brightness == Brightness.dark;
+    return RadialGradient(
+      center: const Alignment(-0.7, -1.05),
+      radius: 1.45,
+      colors: dark
+          ? const [Color(0xFF4B3A8F), Color(0xFF2E2847), Color(0xFF1C1B24)]
+          : const [Color(0xFFCDBFFF), Color(0xFFE6DEFE), Color(0xFFFAFAFB)],
+      stops: const [0, 0.45, 1],
+    );
+  }
+
+  static List<Color> _monogramPalette(Brightness brightness) {
     const List<Color> light = [
       Color(0xFF4F46E5), // indigo
       Color(0xFF0F766E), // sarcelle
@@ -40,12 +67,7 @@ class AppTheme {
       Color(0xFF86EFAC),
       Color(0xFFC4B5FD),
     ];
-    final List<Color> palette = brightness == Brightness.dark ? dark : light;
-    int hash = 0;
-    for (final int unit in key.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return palette[hash % palette.length];
+    return brightness == Brightness.dark ? dark : light;
   }
 
   static ThemeData _build(Brightness brightness) {
@@ -62,19 +84,19 @@ class AppTheme {
       secondaryContainer: dark ? const Color(0xFF2E2D45) : const Color(0xFFE4E5F4),
       onSecondaryContainer: dark ? const Color(0xFFE0E7FF) : const Color(0xFF1E1B4B),
       surfaceTint: Colors.transparent,
-      // Gris vraiment neutres (sans la teinte rosée tirée de l'indigo)
-      surface: dark ? const Color(0xFF0F0F12) : const Color(0xFFFAFAFB),
-      surfaceDim: dark ? const Color(0xFF0F0F12) : const Color(0xFFDCDCE0),
-      surfaceBright: dark ? const Color(0xFF34343B) : const Color(0xFFFAFAFB),
-      surfaceContainerLowest: dark ? const Color(0xFF0A0A0C) : Colors.white,
-      surfaceContainerLow: dark ? const Color(0xFF16161A) : const Color(0xFFF4F4F6),
-      surfaceContainer: dark ? const Color(0xFF1B1B20) : const Color(0xFFEFEFF2),
-      surfaceContainerHigh: dark ? const Color(0xFF232329) : const Color(0xFFE9E9ED),
-      surfaceContainerHighest: dark ? const Color(0xFF2C2C33) : const Color(0xFFE3E3E8),
-      onSurface: dark ? const Color(0xFFECECEF) : const Color(0xFF18181B),
-      onSurfaceVariant: dark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B),
-      outline: dark ? const Color(0xFF71717A) : const Color(0xFF8E8E96),
-      outlineVariant: dark ? const Color(0xFF34343B) : const Color(0xFFD9D9DE),
+      // Clair : gris neutres. Sombre : anthracite légèrement violet, pas noir
+      surface: dark ? const Color(0xFF1C1B24) : const Color(0xFFFAFAFB),
+      surfaceDim: dark ? const Color(0xFF17161E) : const Color(0xFFDCDCE0),
+      surfaceBright: dark ? const Color(0xFF3B3947) : const Color(0xFFFAFAFB),
+      surfaceContainerLowest: dark ? const Color(0xFF17161E) : Colors.white,
+      surfaceContainerLow: dark ? const Color(0xFF22212B) : const Color(0xFFF4F4F6),
+      surfaceContainer: dark ? const Color(0xFF272630) : const Color(0xFFEFEFF2),
+      surfaceContainerHigh: dark ? const Color(0xFF2E2D38) : const Color(0xFFE9E9ED),
+      surfaceContainerHighest: dark ? const Color(0xFF373542) : const Color(0xFFE3E3E8),
+      onSurface: dark ? const Color(0xFFEDECF3) : const Color(0xFF18181B),
+      onSurfaceVariant: dark ? const Color(0xFFB6B4C4) : const Color(0xFF52525B),
+      outline: dark ? const Color(0xFF7D7A8C) : const Color(0xFF8E8E96),
+      outlineVariant: dark ? const Color(0xFF423F50) : const Color(0xFFD9D9DE),
       inverseSurface: dark ? const Color(0xFFECECEF) : const Color(0xFF27272A),
       onInverseSurface: dark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
     );

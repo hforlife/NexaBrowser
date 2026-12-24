@@ -10,14 +10,22 @@ import '../models/detected_media.dart';
 
 /// État d'un onglet. La WebView elle-même vit dans le widget [TabWebView].
 class BrowserTab extends ChangeNotifier {
-  BrowserTab({required this.id, this.isPrivate = false, String? initialUrl, String? title}) {
+  BrowserTab({required this.id, this.isPrivate = false, String? initialUrl, String? title, DateTime? lastActiveAt})
+      : lastActiveAt = lastActiveAt ?? DateTime.now() {
     _setUrl(initialUrl ?? '');
     _title = title ?? '';
   }
 
   /// Onglet rouvert au démarrage : déchargé, sa page ne sera chargée
   /// qu'au moment où l'utilisateur l'affiche.
-  BrowserTab.restored({required this.id, required String url, String? title}) : isPrivate = false {
+  BrowserTab.restored({
+    required this.id,
+    required String url,
+    String? title,
+    DateTime? lastActiveAt,
+    this.groupId,
+  })  : isPrivate = false,
+        lastActiveAt = lastActiveAt ?? DateTime.now() {
     _setUrl(url);
     _title = title ?? '';
     if (!isStartPage) {
@@ -53,6 +61,13 @@ class BrowserTab extends ChangeNotifier {
   /// Rang du dernier affichage (attribué par le contrôleur, croissant) :
   /// les onglets affichés le moins récemment sont déchargés en premier.
   int lastActiveOrder = 0;
+
+  /// Dernière fois que l'onglet a été affiché : au-delà du délai choisi dans
+  /// les réglages, il est rangé dans « Onglets inactifs ».
+  DateTime lastActiveAt;
+
+  /// Groupe de l'onglet (géré par le contrôleur), ou null.
+  String? groupId;
 
   /// Médias trouvés sur la page courante (clé = URL, sans doublon).
   final LinkedHashMap<String, DetectedMedia> _media = LinkedHashMap();

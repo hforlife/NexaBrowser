@@ -7,6 +7,7 @@ import '../../models/detected_media.dart';
 import '../../services/download_service.dart';
 import '../../state/browser_tab.dart';
 import '../screens/downloads_screen.dart';
+import '../../core/app_icons.dart';
 
 /// Liste des vidéos détectées sur la page, avec bouton « Télécharger ».
 class MediaSheet extends StatelessWidget {
@@ -62,9 +63,9 @@ class _MediaTile extends StatelessWidget {
   final DetectedMedia media;
 
   IconData get _icon => switch (media.kind) {
-        MediaKind.video => Icons.movie_outlined,
-        MediaKind.audio => Icons.music_note_outlined,
-        MediaKind.stream => Icons.live_tv_outlined,
+        MediaKind.video => AppIcons.video,
+        MediaKind.audio => AppIcons.audio,
+        MediaKind.stream => AppIcons.stream,
       };
 
   String get _fileName => media.suggestedFileName;
@@ -126,7 +127,7 @@ class _MediaTile extends StatelessWidget {
       subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: IconButton.filledTonal(
         tooltip: 'Télécharger',
-        icon: const Icon(Icons.download_rounded),
+        icon: const Icon(AppIcons.download),
         onPressed: () => _download(context),
       ),
     );

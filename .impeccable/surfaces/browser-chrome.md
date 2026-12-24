@@ -8,7 +8,7 @@ User answers (2026-12-23): redesign start page, tabs, menu, bars and shield; kee
 ## Direction contract
 
 THESIS: a browser that counts in the user's currency (Mo of bundle) and gets out of the way. It refuses the default Material lavender-everywhere look and the logo-plus-circles start page.
-OWN-WORLD: true neutral zinc greys, 1 dp outlineVariant outlines instead of shadows. Indigo only for the primary action, the selection and the blocker. Coloured site initials in 30 %-radius squares. Roboto with tabular figures. Private tabs are rendered in the dark theme.
+OWN-WORLD: neutral greys in light, violet-tinted charcoal in dark, a radial violet glow behind the start page and tabs screen (user request 2026-12-24), Phosphor icons,, 1 dp outlineVariant outlines instead of shadows. Indigo only for the primary action, the selection and the blocker. Coloured site initials in 30 %-radius squares. Roboto with tabular figures. Private tabs are rendered in the dark theme.
 STORY: the user sees their sites, taps one, reads the blocked count in the address bar, and sees in the shield sheet and on the start page how many Mo were saved. Tabs and the menu are understood without scrolling.
 FIRST VIEWPORT: the address pill at the top; 2 rows of 4 initial tiles (56 dp); the savings banner; « Récemment visités » (3 rows); the bottom bar with back, forward, home, tabs and menu. The primary action is typing in the address pill.
 FORM: Android quick-settings tiles for the menu; a card grid for tabs; seed: none (unavailable).

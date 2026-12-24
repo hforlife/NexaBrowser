@@ -13,6 +13,11 @@ class SettingsService extends ChangeNotifier {
   static const String _kMediaDetection = 'media_detection';
   static const String _kAutoplayVideos = 'autoplay_videos';
   static const String _kDownloadPermissionsAsked = 'download_permissions_asked';
+  static const String _kShowRecentSites = 'show_recent_sites';
+  static const String _kInactiveTabDays = 'inactive_tab_days';
+
+  /// Délais proposés avant qu'un onglet non consulté passe dans « Onglets inactifs » (0 = jamais).
+  static const List<int> inactiveTabDayChoices = [7, 14, 21, 0];
 
   late final SharedPreferences _prefs;
 
@@ -53,6 +58,15 @@ class SettingsService extends ChangeNotifier {
   bool get downloadPermissionsAsked => _prefs.getBool(_kDownloadPermissionsAsked) ?? false;
   set downloadPermissionsAsked(bool value) =>
       _set(() => _prefs.setBool(_kDownloadPermissionsAsked, value));
+
+  /// Afficher les derniers sites visités sur la page d'accueil.
+  bool get showRecentSites => _prefs.getBool(_kShowRecentSites) ?? true;
+  set showRecentSites(bool value) => _set(() => _prefs.setBool(_kShowRecentSites, value));
+
+  /// Nombre de jours sans consultation avant qu'un onglet soit rangé dans
+  /// « Onglets inactifs » ; 0 = jamais.
+  int get inactiveTabDays => _prefs.getInt(_kInactiveTabDays) ?? 21;
+  set inactiveTabDays(int value) => _set(() => _prefs.setInt(_kInactiveTabDays, value));
 
   /// Vrai si les vidéos peuvent démarrer seules (jamais en économie de données).
   bool get allowsAutoplay => autoplayVideos && !dataSaver;

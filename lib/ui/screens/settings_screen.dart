@@ -8,6 +8,7 @@ import '../../services/adblock/adblock_service.dart';
 import '../../services/adblock/adblock_stats.dart';
 import '../../services/settings_service.dart';
 import 'adblock_exceptions_screen.dart';
+import '../../core/app_icons.dart';
 
 /// Paramètres du navigateur.
 class SettingsScreen extends StatefulWidget {
@@ -105,14 +106,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const _Section('Confidentialité et publicités'),
             SwitchListTile(
-              secondary: const Icon(Icons.shield_outlined),
+              secondary: const Icon(AppIcons.shield),
               title: const Text('Bloquer les publicités et traqueurs'),
               subtitle: Text('${Formatters.count(adblock.ruleCount)} domaines dans la liste'),
               value: settings.adblockEnabled,
               onChanged: (bool v) => settings.adblockEnabled = v,
             ),
             ListTile(
-              leading: const Icon(Icons.update),
+              leading: const Icon(AppIcons.update),
               title: const Text('Mettre à jour la liste de blocage'),
               subtitle: Text(_blocklistSubtitle(adblock)),
               trailing: adblock.isBusy
@@ -121,42 +122,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: adblock.isBusy ? null : () => _updateBlocklist(adblock),
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.wifi),
+              secondary: const Icon(AppIcons.autoUpdate),
               title: const Text('Mise à jour automatique'),
               subtitle: const Text('Une fois par semaine, en Wi-Fi uniquement'),
               value: settings.blocklistAutoUpdate,
               onChanged: settings.adblockEnabled ? (bool v) => settings.blocklistAutoUpdate = v : null,
             ),
             ListTile(
-              leading: const Icon(Icons.playlist_add_check),
+              leading: const Icon(AppIcons.allowedSites),
               title: const Text('Sites autorisés'),
               subtitle: Text(adblock.exceptions.sites.isEmpty
                   ? 'Aucun : publicités bloquées partout'
                   : '${adblock.exceptions.sites.length} site(s) où les publicités sont autorisées'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(AppIcons.chevronRight),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const AdblockExceptionsScreen()),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.insights_outlined),
+              leading: const Icon(AppIcons.stats),
               title: Text('${Formatters.count(adblock.stats.blockedTotal)} publicités et traqueurs bloqués'),
               subtitle: Text('Depuis le ${Formatters.date(adblock.stats.since)} · '
                   '≈ ${Formatters.bytes(adblock.stats.estimatedBytesSaved)} économisés (estimation)'),
               trailing: IconButton(
                 tooltip: 'Remettre à zéro',
-                icon: const Icon(Icons.restart_alt),
+                icon: const Icon(AppIcons.reset),
                 onPressed: () => _resetStats(adblock.stats),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.cleaning_services_outlined),
+              leading: const Icon(AppIcons.clearData),
               title: const Text('Effacer les données de navigation'),
               onTap: _clearBrowsingData,
             ),
             const _Section('Données mobiles'),
             SwitchListTile(
-              secondary: const Icon(Icons.data_saver_on_outlined),
+              secondary: const Icon(AppIcons.dataSaver),
               title: const Text('Économie de données'),
               subtitle: const Text('Les images ne sont pas chargées, les vidéos ne démarrent pas seules'),
               value: settings.dataSaver,
@@ -164,14 +165,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const _Section('Vidéos'),
             SwitchListTile(
-              secondary: const Icon(Icons.video_library_outlined),
+              secondary: const Icon(AppIcons.videoDetection),
               title: const Text('Détecter les vidéos'),
               subtitle: const Text('Affiche un bouton pour télécharger les vidéos des pages'),
               value: settings.mediaDetection,
               onChanged: (bool v) => settings.mediaDetection = v,
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.play_circle_outline),
+              secondary: const Icon(AppIcons.play),
               title: const Text('Lecture automatique des vidéos'),
               subtitle: Text(settings.dataSaver
                   ? "Désactivée par l'économie de données"
@@ -181,14 +182,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const _Section('Affichage'),
             SwitchListTile(
-              secondary: const Icon(Icons.desktop_windows_outlined),
+              secondary: const Icon(AppIcons.desktop),
               title: const Text('Version ordinateur par défaut'),
               value: settings.desktopMode,
               onChanged: (bool v) => settings.desktopMode = v,
             ),
+            SwitchListTile(
+              secondary: const Icon(AppIcons.history),
+              title: const Text("Sites récents sur l'accueil"),
+              subtitle: const Text('Les 3 derniers sites visités, sous les raccourcis'),
+              value: settings.showRecentSites,
+              onChanged: (bool v) => settings.showRecentSites = v,
+            ),
+            const _Section('Onglets'),
+            ListTile(
+              leading: const Icon(AppIcons.inactive),
+              title: const Text('Onglets inactifs'),
+              subtitle: Text(inactiveTabsLabel(settings.inactiveTabDays)),
+              trailing: const Icon(AppIcons.chevronRight),
+              onTap: () => showInactiveTabsDialog(context, settings),
+            ),
             const _Section('À propos'),
             const ListTile(
-              leading: Icon(Icons.info_outline),
+              leading: Icon(AppIcons.info),
               title: Text(AppConstants.appName),
               subtitle: Text('Version 0.1.0'),
             ),
@@ -214,4 +230,34 @@ class _Section extends StatelessWidget {
               ),
         ),
       );
+}
+
+/// « Après 21 jours sans consultation » / « Jamais ».
+String inactiveTabsLabel(int days) =>
+    days <= 0 ? 'Jamais : tous les onglets restent dans la grille' : 'Rangés à part après $days jours sans consultation';
+
+/// Choix du délai avant qu'un onglet passe dans « Onglets inactifs ».
+Future<void> showInactiveTabsDialog(BuildContext context, SettingsService settings) async {
+  final int? days = await showDialog<int>(
+    context: context,
+    builder: (BuildContext context) => SimpleDialog(
+      title: const Text('Ranger les onglets inactifs'),
+      children: [
+        RadioGroup<int>(
+          groupValue: settings.inactiveTabDays,
+          onChanged: (int? v) => Navigator.pop(context, v),
+          child: Column(
+            children: [
+              for (final int d in SettingsService.inactiveTabDayChoices)
+                RadioListTile<int>(
+                  value: d,
+                  title: Text(d <= 0 ? 'Jamais' : 'Après $d jours'),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (days != null) settings.inactiveTabDays = days;
 }

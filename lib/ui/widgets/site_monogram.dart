@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../core/url_utils.dart';
+import '../../core/app_icons.dart';
 
 /// Initiale d'un site dans un carré arrondi, toujours de la même couleur pour
 /// un même site : on reconnaît ses sites sans télécharger leurs icônes
@@ -32,11 +33,14 @@ class SiteMonogram extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        // Translucide : le dégradé de l'accueil transparaît légèrement
+        color: theme.brightness == Brightness.dark
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.85)
+            : Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       child: letter.isEmpty
-          ? Icon(Icons.public, size: size * 0.45, color: scheme.onSurfaceVariant)
+          ? Icon(AppIcons.site, size: size * 0.45, color: scheme.onSurfaceVariant)
           : Text(
               letter,
               textScaler: TextScaler.noScaling, // la taille suit celle du carré

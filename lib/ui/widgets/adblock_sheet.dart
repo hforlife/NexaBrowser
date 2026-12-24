@@ -7,6 +7,7 @@ import '../../services/adblock/adblock_service.dart';
 import '../../services/adblock/adblock_stats.dart';
 import '../../state/browser_tab.dart';
 import '../screens/adblock_exceptions_screen.dart';
+import '../../core/app_icons.dart';
 
 /// Feuille ouverte depuis le bouclier : blocage sur ce site, statistiques.
 class AdblockSheet extends StatelessWidget {
@@ -60,7 +61,7 @@ class AdblockSheet extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        active ? Icons.shield : Icons.remove_moderator_outlined,
+                        active ? AppIcons.shieldActive : AppIcons.shieldOff,
                         color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                       ),
                     ),
@@ -133,9 +134,9 @@ class AdblockSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.playlist_add_check),
+                  leading: const Icon(AppIcons.allowedSites),
                   title: const Text('Sites autorisés'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(AppIcons.chevronRight),
                   onTap: () {
                     final NavigatorState navigator = Navigator.of(context);
                     navigator.pop();

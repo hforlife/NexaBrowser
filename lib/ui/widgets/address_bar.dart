@@ -7,6 +7,7 @@ import '../../services/adblock/adblock_service.dart';
 import '../../services/settings_service.dart';
 import '../../state/browser_tab.dart';
 import 'adblock_sheet.dart';
+import '../../core/app_icons.dart';
 
 /// Barre d'adresse : affiche le site, permet de taper une adresse ou une recherche.
 class AddressBar extends StatefulWidget {
@@ -93,9 +94,9 @@ class _AddressBarState extends State<AddressBar> {
     final bool editing = _focus.hasFocus;
 
     final Widget leading = tab.isPrivate
-        ? Icon(Icons.privacy_tip_outlined, size: 20, color: scheme.primary)
+        ? Icon(AppIcons.privateTab, size: 20, color: scheme.primary)
         : Icon(
-            tab.url.isEmpty || editing ? Icons.search : (secure ? Icons.lock_outline : Icons.lock_open),
+            tab.url.isEmpty || editing ? AppIcons.search : (secure ? AppIcons.lock : AppIcons.lockOpen),
             size: 18,
             color: tab.url.isEmpty || secure || editing ? scheme.onSurfaceVariant : scheme.error,
             semanticLabel: tab.url.isEmpty || editing
@@ -106,7 +107,7 @@ class _AddressBarState extends State<AddressBar> {
     final Widget? trailing = editing
         ? IconButton(
             tooltip: 'Effacer',
-            icon: const Icon(Icons.close, size: 20),
+            icon: const Icon(AppIcons.close, size: 20),
             onPressed: _controller.clear,
           )
         : tab.isStartPage
@@ -117,7 +118,7 @@ class _AddressBarState extends State<AddressBar> {
                   _ShieldButton(tab: tab),
                   IconButton(
                     tooltip: tab.isLoading ? 'Arrêter' : 'Actualiser',
-                    icon: Icon(tab.isLoading ? Icons.close : Icons.refresh, size: 22),
+                    icon: Icon(tab.isLoading ? AppIcons.close : AppIcons.reload, size: 22),
                     onPressed: widget.onReloadOrStop,
                   ),
                 ],
@@ -134,6 +135,12 @@ class _AddressBarState extends State<AddressBar> {
         onSubmitted: _submit,
         style: Theme.of(context).textTheme.bodyLarge,
         decoration: InputDecoration(
+          // Sur l'accueil, la pastille laisse voir le dégradé
+          fillColor: tab.isStartPage
+              ? (Theme.of(context).brightness == Brightness.dark
+                  ? scheme.surfaceContainerHigh.withValues(alpha: 0.8)
+                  : Colors.white.withValues(alpha: 0.8))
+              : null,
           hintText: tab.isPrivate ? 'Recherche privée ou adresse' : 'Rechercher ou saisir une adresse',
           prefixIcon: Padding(padding: const EdgeInsets.all(10), child: leading),
           prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -188,7 +195,7 @@ class _ShieldButton extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        active ? Icons.shield_outlined : Icons.remove_moderator_outlined,
+                        active ? AppIcons.shield : AppIcons.shieldOff,
                         size: 18,
                         color: showCount ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                       ),

@@ -36,3 +36,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/adblock/
+  # Icônes Phosphor (licence MIT, assets/fonts/PHOSPHOR-LICENSE.txt) : seules
+  # les deux graisses utilisées ; la compilation ne garde que les icônes utiles
+  fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/Phosphor-Regular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf

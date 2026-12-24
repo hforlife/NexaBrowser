@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
 import '../../services/adblock/site_exceptions.dart';
+import '../../core/app_icons.dart';
 
 /// Sites sur lesquels le bloqueur est désactivé.
 class AdblockExceptionsScreen extends StatelessWidget {
@@ -34,12 +35,12 @@ class AdblockExceptionsScreen extends StatelessWidget {
           return ListView.builder(
             itemCount: sites.length,
             itemBuilder: (BuildContext context, int i) => ListTile(
-              leading: Icon(Icons.remove_moderator_outlined, color: scheme.outline),
+              leading: Icon(AppIcons.shieldOff, color: scheme.outline),
               title: Text(sites[i]),
               subtitle: const Text('Publicités autorisées'),
               trailing: IconButton(
                 tooltip: 'Bloquer de nouveau',
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(AppIcons.delete),
                 onPressed: () => exceptions.remove(sites[i]),
               ),
             ),

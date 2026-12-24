@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../core/url_utils.dart';
 import '../../models/site_entry.dart';
+import '../../core/app_icons.dart';
 
 /// Liste des favoris.
 class BookmarksScreen extends StatefulWidget {
@@ -44,7 +45,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
           }
           if (items.isEmpty) {
             return const _EmptyState(
-              icon: Icons.star_border,
+              icon: AppIcons.bookmark,
               text: 'Aucun favori.\nMenu ⋮ → « Ajouter aux favoris » sur une page.',
             );
           }
@@ -59,14 +60,14 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                   color: Theme.of(context).colorScheme.errorContainer,
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 20),
-                  child: const Icon(Icons.delete_outline),
+                  child: const Icon(AppIcons.delete),
                 ),
                 onDismissed: (_) async {
                   await scope.db.removeBookmark(entry.url);
                   _reload();
                 },
                 child: ListTile(
-                  leading: const Icon(Icons.star_rounded),
+                  leading: const Icon(AppIcons.bookmarkActive),
                   title: Text(entry.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(UrlUtils.displayUrl(entry.url), maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () {

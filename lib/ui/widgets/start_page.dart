@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../core/app_icons.dart';
 import '../../core/constants.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../core/url_utils.dart';
 import '../../models/site_entry.dart';
-import '../../services/adblock/adblock_service.dart';
+import '../../services/database_service.dart';
 import '../../services/settings_service.dart';
+import 'fit_label.dart';
 import 'site_monogram.dart';
 
-/// Page d'accueil d'un onglet : les sites favoris d'abord, puis ce que le
-/// bloqueur a fait économiser, puis les derniers sites visités.
+/// Page d'accueil d'un onglet : les sites favoris, puis (si l'utilisateur ne
+/// l'a pas masquée) la liste des derniers sites visités.
+///
+/// Le fond est transparent : l'écran dessine le dégradé derrière.
 class StartPage extends StatefulWidget {
   const StartPage({super.key, required this.isPrivate, required this.onSubmit});
 
@@ -34,8 +38,10 @@ class _StartPageState extends State<StartPage> {
     super.didChangeDependencies();
     final AppScope scope = AppScope.of(context);
     _bookmarks ??= scope.db.bookmarks();
-    if (!widget.isPrivate) _recent ??= scope.db.history(limit: 30).then(_distinctSites);
+    if (!widget.isPrivate) _recent ??= _loadRecent(scope.db);
   }
+
+  Future<List<SiteEntry>> _loadRecent(DatabaseService db) => db.history(limit: 30).then(_distinctSites);
 
   /// Un seul lien par site : les dernières pages de sites différents.
   static List<SiteEntry> _distinctSites(List<SiteEntry> entries) {
@@ -50,38 +56,34 @@ class _StartPageState extends State<StartPage> {
     return result;
   }
 
+  /// Une page a été retirée de l'historique : la liste est relue.
+  void _reloadRecent() {
+    setState(() => _recent = _loadRecent(AppScope.of(context).db));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Widget page = Builder(
-      // Builder : la couleur de fond doit venir du thème de l'onglet (sombre s'il est privé)
-      builder: (BuildContext context) => ColoredBox(
-        color: Theme.of(context).colorScheme.surface,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
-          children: [
-            if (widget.isPrivate) const _PrivateNotice(),
-            FutureBuilder<List<SiteEntry>>(
-              future: _bookmarks,
-              builder: (BuildContext context, AsyncSnapshot<List<SiteEntry>> snapshot) {
-                // Pendant le (très court) chargement, rien plutôt que les raccourcis par défaut
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SizedBox(height: 208);
-                }
-                final List<SiteEntry> saved = snapshot.data ?? const [];
-                final List<QuickLink> links = saved.isNotEmpty
-                    ? saved.take(_maxTiles).map((e) => QuickLink(e.displayTitle, e.url)).toList()
-                    : defaultQuickLinks;
-                return _QuickLinksGrid(links: links, onTap: widget.onSubmit);
-              },
-            ),
-            if (!widget.isPrivate) ...[
-              const SizedBox(height: 20),
-              const _SavingsBanner(),
-              _RecentSites(future: _recent, onTap: widget.onSubmit),
-            ],
-          ],
+    final Widget page = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
+      children: [
+        if (widget.isPrivate) const _PrivateNotice(),
+        FutureBuilder<List<SiteEntry>>(
+          future: _bookmarks,
+          builder: (BuildContext context, AsyncSnapshot<List<SiteEntry>> snapshot) {
+            // Pendant le (très court) chargement, rien plutôt que les raccourcis par défaut
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SizedBox(height: 208);
+            }
+            final List<SiteEntry> saved = snapshot.data ?? const [];
+            final List<QuickLink> links = saved.isNotEmpty
+                ? saved.take(_maxTiles).map((e) => QuickLink(e.displayTitle, e.url)).toList()
+                : defaultQuickLinks;
+            return _QuickLinksGrid(links: links, onTap: widget.onSubmit);
+          },
         ),
-      ),
+        if (!widget.isPrivate)
+          _RecentSites(future: _recent, onTap: widget.onSubmit, onRemoved: _reloadRecent),
+      ],
     );
     // Onglet privé : toujours sombre, pour qu'on le reconnaisse d'un coup d'œil
     return widget.isPrivate ? Theme(data: AppTheme.dark(), child: page) : page;
@@ -103,19 +105,24 @@ class _PrivateNotice extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.privacy_tip_outlined, color: scheme.primary),
+              Icon(AppIcons.privateTab, color: scheme.primary, size: 28),
               const SizedBox(width: 10),
-              Text('Navigation privée', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(
+                  'Navigation privée',
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
           const _NoticeLine(
-            icon: Icons.history_toggle_off,
+            icon: AppIcons.hide,
             text: "Les pages visitées ne sont pas ajoutées à l'historique ni gardées en cache.",
           ),
           const SizedBox(height: 10),
           const _NoticeLine(
-            icon: Icons.cookie_outlined,
+            icon: AppIcons.cookie,
             text: 'Les cookies et les connexions aux sites restent partagés avec vos autres onglets.',
           ),
         ],
@@ -180,11 +187,9 @@ class _QuickLinksGrid extends StatelessWidget {
                         children: [
                           SiteMonogram(title: link.title, url: link.url),
                           const SizedBox(height: 8),
-                          Text(
+                          FitLabel(
                             link.title,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurface),
                           ),
                         ],
@@ -200,110 +205,117 @@ class _QuickLinksGrid extends StatelessWidget {
   }
 }
 
-/// Ce que le bloqueur a fait économiser, en Mo : l'unité des forfaits.
-class _SavingsBanner extends StatelessWidget {
-  const _SavingsBanner();
+/// Les derniers sites visités. « Masquer » cache la section (réglable dans
+/// Paramètres › Affichage) ; glisser une ligne la retire de l'historique.
+class _RecentSites extends StatelessWidget {
+  const _RecentSites({required this.future, required this.onTap, required this.onRemoved});
+
+  final Future<List<SiteEntry>>? future;
+  final ValueChanged<String> onTap;
+  final VoidCallback onRemoved;
+
+  Future<void> _remove(BuildContext context, SiteEntry entry) async {
+    final int? id = entry.id;
+    if (id == null) return;
+    await AppScope.of(context).db.deleteHistory(id);
+    onRemoved();
+  }
+
+  void _hide(BuildContext context, SettingsService settings) {
+    settings.showRecentSites = false;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Sites récents masqués'),
+      persist: false,
+      action: SnackBarAction(label: 'Annuler', onPressed: () => settings.showRecentSites = true),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final AppScope scope = AppScope.of(context);
-    final SettingsService settings = scope.settings;
-    final AdblockService adblock = scope.adblock;
+    final SettingsService settings = AppScope.of(context).settings;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-
     return ListenableBuilder(
-      listenable: Listenable.merge([settings, adblock.stats]),
+      listenable: settings,
       builder: (BuildContext context, _) {
-        if (!settings.adblockEnabled) return const SizedBox.shrink();
-        final int blocked = adblock.stats.blockedTotal;
-        final String title;
-        final String detail;
-        if (blocked == 0) {
-          title = 'Bloqueur de publicités actif';
-          detail = 'Les publicités bloquées et les données économisées s’afficheront ici.';
-        } else {
-          title = '≈ ${Formatters.bytes(adblock.stats.estimatedBytesSaved)} de forfait économisés';
-          detail = '${Formatters.count(blocked)} publicité${blocked > 1 ? 's' : ''} '
-              'et traqueur${blocked > 1 ? 's' : ''} bloqué${blocked > 1 ? 's' : ''} '
-              'depuis le ${Formatters.date(adblock.stats.since)}';
-        }
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: BoxDecoration(
-            border: Border.all(color: scheme.outlineVariant),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.shield_outlined, color: scheme.primary),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: text.titleSmall?.copyWith(fontFeatures: AppTheme.tabularFigures),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      detail,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontFeatures: AppTheme.tabularFigures,
+        if (!settings.showRecentSites) return const SizedBox.shrink();
+        return FutureBuilder<List<SiteEntry>>(
+          future: future,
+          builder: (BuildContext context, AsyncSnapshot<List<SiteEntry>> snapshot) {
+            final List<SiteEntry> entries = snapshot.data ?? const [];
+            if (entries.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 24, 0, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Récemment visités',
+                          style: text.titleSmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ),
-                    ),
-                  ],
+                      TextButton.icon(
+                        onPressed: () => _hide(context, settings),
+                        icon: const Icon(AppIcons.hide, size: 18),
+                        label: const Text('Masquer'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+                for (final SiteEntry e in entries)
+                  Dismissible(
+                    key: ValueKey<String>('recent-${e.id}-${e.url}'),
+                    onDismissed: (_) => _remove(context, e),
+                    background: const _RemoveBackground(alignment: Alignment.centerLeft),
+                    secondaryBackground: const _RemoveBackground(alignment: Alignment.centerRight),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      leading: SiteMonogram(title: e.displayTitle, url: e.url, size: 40),
+                      title: Text(e.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        '${UrlUtils.hostOf(e.url)} · ${Formatters.relativeDate(e.date)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => onTap(e.url),
+                    ),
+                  ),
+              ],
+            );
+          },
         );
       },
     );
   }
 }
 
-/// Les derniers sites visités, pour reprendre là où on s'était arrêté.
-class _RecentSites extends StatelessWidget {
-  const _RecentSites({required this.future, required this.onTap});
+/// Fond révélé en glissant une ligne : « Retirer de l'historique ».
+class _RemoveBackground extends StatelessWidget {
+  const _RemoveBackground({required this.alignment});
 
-  final Future<List<SiteEntry>>? future;
-  final ValueChanged<String> onTap;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    return FutureBuilder<List<SiteEntry>>(
-      future: future,
-      builder: (BuildContext context, AsyncSnapshot<List<SiteEntry>> snapshot) {
-        final List<SiteEntry> entries = snapshot.data ?? const [];
-        if (entries.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 28, 4, 4),
-              child:
-                  Text('Récemment visités', style: text.titleSmall?.copyWith(color: scheme.onSurfaceVariant)),
-            ),
-            for (final SiteEntry e in entries)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                leading: SiteMonogram(title: e.displayTitle, url: e.url, size: 40),
-                title: Text(e.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '${UrlUtils.hostOf(e.url)} · ${Formatters.relativeDate(e.date)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => onTap(e.url),
-              ),
-          ],
-        );
-      },
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(AppIcons.delete, size: 18, color: scheme.onErrorContainer),
+          const SizedBox(width: 8),
+          Text("Retirer de l'historique", style: TextStyle(color: scheme.onErrorContainer)),
+        ],
+      ),
     );
   }
 }

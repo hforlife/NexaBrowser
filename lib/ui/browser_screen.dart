@@ -15,9 +15,12 @@ import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tabs_screen.dart';
 import 'widgets/address_bar.dart';
+import 'widgets/app_background.dart';
+import 'widgets/fit_label.dart';
 import 'widgets/media_sheet.dart';
 import 'widgets/site_monogram.dart';
 import 'widgets/tab_web_view.dart';
+import '../core/app_icons.dart';
 
 /// Écran principal du navigateur.
 class BrowserScreen extends StatelessWidget {
@@ -49,54 +52,61 @@ class BrowserScreen extends StatelessWidget {
             ),
             child: Scaffold(
               backgroundColor: chrome.colorScheme.surface,
-              body: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    Theme(
-                      data: chrome,
-                      child: Material(
-                        color: chrome.colorScheme.surface,
-                        child: Column(
-                          children: [
-                            AddressBar(
-                              tab: tab,
-                              onSubmit: browser.openInput,
-                              onReloadOrStop: browser.reloadOrStop,
+              // Accueil : dégradé violet derrière la barre d'adresse et la page
+              body: Theme(
+                data: chrome,
+                child: AppBackground(
+                  enabled: tab.isStartPage,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      children: [
+                        Theme(
+                          data: chrome,
+                          child: Material(
+                            color: tab.isStartPage ? Colors.transparent : chrome.colorScheme.surface,
+                            child: Column(
+                              children: [
+                                AddressBar(
+                                  tab: tab,
+                                  onSubmit: browser.openInput,
+                                  onReloadOrStop: browser.reloadOrStop,
+                                ),
+                                _ProgressLine(tab: tab),
+                              ],
                             ),
-                            _ProgressLine(tab: tab),
-                          ],
+                          ),
                         ),
-                      ),
+                        Expanded(
+                          child: IndexedStack(
+                            index: browser.currentIndex,
+                            children: [
+                              for (final BrowserTab t in browser.tabs)
+                                TabWebView(
+                                  key: ValueKey<int>(t.id),
+                                  tab: t,
+                                  onDownloadRequested: ({
+                                    required String url,
+                                    required String referer,
+                                    String? suggestedName,
+                                    String? mimeType,
+                                    int? contentLength,
+                                  }) =>
+                                      _confirmDownload(
+                                    context,
+                                    url: url,
+                                    referer: referer,
+                                    suggestedName: suggestedName,
+                                    mimeType: mimeType,
+                                    contentLength: contentLength,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      child: IndexedStack(
-                        index: browser.currentIndex,
-                        children: [
-                          for (final BrowserTab t in browser.tabs)
-                            TabWebView(
-                              key: ValueKey<int>(t.id),
-                              tab: t,
-                              onDownloadRequested: ({
-                                required String url,
-                                required String referer,
-                                String? suggestedName,
-                                String? mimeType,
-                                int? contentLength,
-                              }) =>
-                                  _confirmDownload(
-                                context,
-                                url: url,
-                                referer: referer,
-                                suggestedName: suggestedName,
-                                mimeType: mimeType,
-                                contentLength: contentLength,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               floatingActionButton: _MediaButton(tab: tab),
@@ -124,19 +134,15 @@ class BrowserScreen extends StatelessWidget {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final NavigatorState navigator = Navigator.of(context);
     final String name = UrlUtils.sanitizeFileName(
-      (suggestedName != null && suggestedName.isNotEmpty)
-          ? suggestedName
-          : UrlUtils.fileNameFromUrl(url),
+      (suggestedName != null && suggestedName.isNotEmpty) ? suggestedName : UrlUtils.fileNameFromUrl(url),
     );
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        icon: const Icon(Icons.download_rounded),
+        icon: const Icon(AppIcons.download),
         title: const Text('Télécharger ce fichier ?'),
         content: Text(
-          contentLength != null && contentLength > 0
-              ? '$name\n${Formatters.bytes(contentLength)}'
-              : name,
+          contentLength != null && contentLength > 0 ? '$name\n${Formatters.bytes(contentLength)}' : name,
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
@@ -202,7 +208,7 @@ class _MediaButton extends StatelessWidget {
         return FloatingActionButton.extended(
           tooltip: 'Télécharger les vidéos de la page',
           onPressed: () => MediaSheet.show(context, tab),
-          icon: const Icon(Icons.download_rounded),
+          icon: const Icon(AppIcons.download),
           label: Text(
             count == 1 ? '1 vidéo' : '$count vidéos',
             style: const TextStyle(fontFeatures: AppTheme.tabularFigures),
@@ -238,17 +244,17 @@ class _BottomBar extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: 'Précédent',
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(AppIcons.back),
                 onPressed: tab.isStartPage ? null : browser.goBack,
               ),
               IconButton(
                 tooltip: 'Suivant',
-                icon: const Icon(Icons.arrow_forward),
+                icon: const Icon(AppIcons.forward),
                 onPressed: tab.canGoForward ? browser.goForward : null,
               ),
               IconButton(
                 tooltip: 'Accueil',
-                icon: Icon(tab.isStartPage ? Icons.home_rounded : Icons.home_outlined),
+                icon: Icon(tab.isStartPage ? AppIcons.homeActive : AppIcons.home),
                 onPressed: browser.goHome,
               ),
               _TabsButton(browser: browser),
@@ -260,7 +266,7 @@ class _BottomBar extends StatelessWidget {
                   isLabelVisible: downloads.activeCount > 0,
                   smallSize: 8,
                   backgroundColor: scheme.primary,
-                  child: const Icon(Icons.more_vert),
+                  child: const Icon(AppIcons.more),
                 ),
                 onPressed: () => _showMenu(context),
               ),
@@ -417,50 +423,50 @@ class _MainMenu extends StatelessWidget {
               ],
               _TileGrid(
                 children: [
-                  _MenuTile(icon: Icons.add, label: 'Nouvel onglet', onTap: newTab),
+                  _MenuTile(icon: AppIcons.add, label: 'Nouvel onglet', onTap: newTab),
                   _MenuTile(
-                    icon: Icons.privacy_tip_outlined,
+                    icon: AppIcons.privateTab,
                     label: 'Onglet privé',
                     onTap: () => newTab(private: true),
                   ),
                   _MenuTile(
-                    icon: bookmarked ? Icons.star_rounded : Icons.star_border_rounded,
+                    icon: bookmarked ? AppIcons.bookmarkActive : AppIcons.bookmark,
                     label: bookmarked ? 'Retirer le favori' : 'Ajouter aux favoris',
                     selected: bookmarked,
                     onTap: tab.isStartPage ? null : toggleBookmark,
                   ),
                   _MenuTile(
-                    icon: Icons.bookmarks_outlined,
+                    icon: AppIcons.bookmarks,
                     label: 'Favoris',
                     onTap: () => push(const BookmarksScreen()),
                   ),
                   _MenuTile(
-                    icon: Icons.history,
+                    icon: AppIcons.history,
                     label: 'Historique',
                     onTap: () => push(const HistoryScreen()),
                   ),
                   _MenuTile(
-                    icon: Icons.download_outlined,
+                    icon: AppIcons.download,
                     label: 'Téléchargements',
                     badge: downloads.activeCount,
                     onTap: () => push(const DownloadsScreen()),
                   ),
                   _MenuTile(
-                    icon: Icons.desktop_windows_outlined,
+                    icon: AppIcons.desktop,
                     label: 'Version ordinateur',
                     selected: settings.desktopMode,
                     toggle: true,
                     onTap: () => settings.desktopMode = !settings.desktopMode,
                   ),
                   _MenuTile(
-                    icon: settings.dataSaver ? Icons.data_saver_on : Icons.data_saver_off,
+                    icon: settings.dataSaver ? AppIcons.dataSaverActive : AppIcons.dataSaver,
                     label: 'Économie de données',
                     selected: settings.dataSaver,
                     toggle: true,
                     onTap: () => settings.dataSaver = !settings.dataSaver,
                   ),
                   _MenuTile(
-                    icon: Icons.settings_outlined,
+                    icon: AppIcons.settings,
                     label: 'Paramètres',
                     onTap: () => push(const SettingsScreen()),
                   ),
@@ -560,11 +566,8 @@ class _MenuTile extends StatelessWidget {
                     child: Icon(icon, color: foreground),
                   ),
                   const SizedBox(height: 8),
-                  Text(
+                  FitLabel(
                     label,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: foreground,
                           height: 1.2,
