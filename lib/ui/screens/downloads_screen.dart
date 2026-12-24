@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../core/formatters.dart';
 import '../../models/download_task.dart';
 import '../../services/download_service.dart';
+import '../../core/app_icons.dart';
 
 /// Suivi des téléchargements : progression, pause, reprise, ouverture.
 class DownloadsScreen extends StatelessWidget {
@@ -78,11 +79,11 @@ class _DownloadTile extends StatelessWidget {
 
   IconData get _icon {
     final String mime = task.mimeType ?? '';
-    if (task.isHls || mime.startsWith('video/')) return Icons.movie_outlined;
-    if (mime.startsWith('audio/')) return Icons.music_note_outlined;
-    if (mime.startsWith('image/')) return Icons.image_outlined;
-    if (mime == 'application/pdf') return Icons.picture_as_pdf_outlined;
-    return Icons.insert_drive_file_outlined;
+    if (task.isHls || mime.startsWith('video/')) return AppIcons.video;
+    if (mime.startsWith('audio/')) return AppIcons.audio;
+    if (mime.startsWith('image/')) return AppIcons.image;
+    if (mime == 'application/pdf') return AppIcons.pdf;
+    return AppIcons.file;
   }
 
   Future<void> _open(BuildContext context) async {
@@ -101,17 +102,17 @@ class _DownloadTile extends StatelessWidget {
     final Widget? action = switch (task.status) {
       _ when task.canPause => IconButton(
           tooltip: 'Pause',
-          icon: const Icon(Icons.pause_circle_outline),
+          icon: const Icon(AppIcons.pause),
           onPressed: () => service.pause(task),
         ),
       _ when task.canResume => IconButton(
           tooltip: task.status == DownloadStatus.failed ? 'Réessayer' : 'Reprendre',
-          icon: Icon(task.status == DownloadStatus.failed ? Icons.refresh : Icons.play_circle_outline),
+          icon: Icon(task.status == DownloadStatus.failed ? AppIcons.reload : AppIcons.play),
           onPressed: () => service.resume(task),
         ),
       DownloadStatus.completed => IconButton(
           tooltip: 'Ouvrir',
-          icon: const Icon(Icons.open_in_new),
+          icon: const Icon(AppIcons.openExternal),
           onPressed: () => _open(context),
         ),
       _ => null, // conversion en cours

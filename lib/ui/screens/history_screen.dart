@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../core/formatters.dart';
 import '../../core/url_utils.dart';
 import '../../models/site_entry.dart';
+import '../../core/app_icons.dart';
 
 /// Historique de navigation (hors onglets privés), avec recherche.
 class HistoryScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         actions: [
           IconButton(
             tooltip: "Effacer l'historique",
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: const Icon(AppIcons.clearData),
             onPressed: _confirmClear,
           ),
         ],
@@ -68,7 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: TextField(
               decoration: const InputDecoration(
                 hintText: "Rechercher dans l'historique",
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(AppIcons.search),
               ),
               onChanged: (String value) {
                 _query = value;
@@ -95,7 +96,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             itemBuilder: (BuildContext context, int i) {
               final SiteEntry entry = items[i];
               return ListTile(
-                leading: const Icon(Icons.history),
+                leading: const Icon(AppIcons.history),
                 title: Text(entry.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
                   '${UrlUtils.displayUrl(entry.url)} · ${Formatters.relativeDate(entry.date)}',
@@ -104,7 +105,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
                 trailing: IconButton(
                   tooltip: 'Supprimer',
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: const Icon(AppIcons.close, size: 20),
                   onPressed: () async {
                     if (entry.id != null) await scope.db.deleteHistory(entry.id!);
                     _reload();

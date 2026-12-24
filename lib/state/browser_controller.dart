@@ -8,6 +8,7 @@ import '../core/url_utils.dart';
 import '../services/database_service.dart';
 import '../services/settings_service.dart';
 import 'browser_tab.dart';
+import 'tab_group.dart';
 import 'tab_session_store.dart';
 
 /// Gère la liste des onglets et la navigation de l'onglet actif.
@@ -22,9 +23,11 @@ class BrowserController extends ChangeNotifier {
     required SettingsService settings,
     TabSessionStore? sessionStore,
     TabSession session = TabSession.empty,
+    DateTime Function()? clock,
   })  : _db = db,
         _settings = settings,
-        _sessionStore = sessionStore {
+        _sessionStore = sessionStore,
+        _clock = clock ?? DateTime.now {
     _restore(session);
   }
 
@@ -34,6 +37,9 @@ class BrowserController extends ChangeNotifier {
   final DatabaseService _db;
   final SettingsService _settings;
   final TabSessionStore? _sessionStore;
+  final DateTime Function() _clock;
+  final List<TabGroup> _groups = [];
+  int _nextGroupId = 1;
 
   final List<BrowserTab> _tabs = [];
   int _currentIndex = 0;
@@ -45,13 +51,25 @@ class BrowserController extends ChangeNotifier {
   int get currentIndex => _currentIndex;
   BrowserTab get current => _tabs[_currentIndex];
   bool get canOpenTab => _tabs.length < AppConstants.maxTabs;
+  List<TabGroup> get groups => List.unmodifiable(_groups);
 
   // ------------------------------------------------------------------ onglets
 
   /// Onglets enregistrés : tous déchargés, sauf l'onglet affiché.
   void _restore(TabSession session) {
+    for (final SavedGroup g in session.groups) {
+      _groups.add(TabGroup(id: g.id, name: g.name, colorIndex: g.colorIndex));
+      final int? n = int.tryParse(g.id.replaceFirst('g', ''));
+      if (n != null && n >= _nextGroupId) _nextGroupId = n + 1;
+    }
     for (final SavedTab saved in session.tabs) {
-      _tabs.add(BrowserTab.restored(id: _nextId++, url: saved.url, title: saved.title));
+      _tabs.add(BrowserTab.restored(
+        id: _nextId++,
+        url: saved.url,
+        title: saved.title,
+        lastActiveAt: saved.lastActive ?? _clock(),
+        groupId: saved.groupId,
+      ));
     }
     if (_tabs.isEmpty) {
       newTab();
@@ -60,13 +78,15 @@ class BrowserController extends ChangeNotifier {
     _currentIndex = session.currentIndex.clamp(0, _tabs.length - 1);
     current
       ..lastActiveOrder = ++_activations
+      ..lastActiveAt = _clock()
       ..reactivate();
   }
 
   /// Ouvre un onglet (vide = page d'accueil). Retourne null si la limite est atteinte.
-  BrowserTab? newTab({String? url, bool isPrivate = false}) {
+  BrowserTab? newTab({String? url, bool isPrivate = false, TabGroup? group}) {
     if (!canOpenTab) return null;
-    final BrowserTab tab = BrowserTab(id: _nextId++, isPrivate: isPrivate);
+    final BrowserTab tab = BrowserTab(id: _nextId++, isPrivate: isPrivate, lastActiveAt: _clock());
+    if (group != null && !isPrivate) tab.groupId = group.id;
     if (url != null && url.isNotEmpty) {
       tab.pendingUrl = url;
       tab.updateUrl(url);
@@ -87,6 +107,7 @@ class BrowserController extends ChangeNotifier {
     final int index = _tabs.indexOf(tab);
     if (index == -1) return;
     _tabs.removeAt(index);
+    _dropEmptyGroups();
     // Pas de tab.dispose() ici : les widgets qui l'écoutent se détachent
     // eux-mêmes en se démontant ; l'objet est ensuite libéré par le ramasse-miettes.
     if (_tabs.isEmpty) {
@@ -110,6 +131,7 @@ class BrowserController extends ChangeNotifier {
   void _activateCurrent() {
     current
       ..lastActiveOrder = ++_activations
+      ..lastActiveAt = _clock()
       ..reactivate();
     _discardBeyond(AppConstants.maxLiveWebViews);
     notifyListeners();
@@ -222,6 +244,112 @@ class BrowserController extends ChangeNotifier {
     return false;
   }
 
+  // --------------------------------------------------------- onglets inactifs
+
+  /// Onglet normal non affiché depuis plus longtemps que le délai des réglages.
+  bool isInactive(BrowserTab tab) {
+    final int days = _settings.inactiveTabDays;
+    if (days <= 0 || tab.isPrivate || identical(tab, current)) return false;
+    return _clock().difference(tab.lastActiveAt) > Duration(days: days);
+  }
+
+  List<BrowserTab> get inactiveTabs => _tabs.where(isInactive).toList();
+
+  /// Remet tous les onglets inactifs parmi les onglets ordinaires.
+  void restoreInactiveTabs() {
+    final DateTime now = _clock();
+    for (final BrowserTab tab in inactiveTabs) {
+      tab.lastActiveAt = now;
+    }
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void closeInactiveTabs() => closeTabs(inactiveTabs);
+
+  /// Ferme plusieurs onglets d'un coup (il reste toujours au moins un onglet).
+  void closeTabs(Iterable<BrowserTab> tabs) {
+    for (final BrowserTab tab in tabs.toList()) {
+      closeTab(tab);
+    }
+  }
+
+  // ------------------------------------------------------------------- groupes
+
+  TabGroup? groupOf(BrowserTab tab) {
+    if (tab.groupId == null) return null;
+    for (final TabGroup g in _groups) {
+      if (g.id == tab.groupId) return g;
+    }
+    return null;
+  }
+
+  List<BrowserTab> tabsIn(TabGroup group) => _tabs.where((BrowserTab t) => t.groupId == group.id).toList();
+
+  /// Crée un groupe ; avec [tab], l'onglet y est rangé, sinon un nouvel onglet
+  /// est ouvert dedans (un groupe n'existe jamais sans onglet).
+  /// Retourne null si un nouvel onglet était nécessaire et que la limite est atteinte.
+  TabGroup? createGroup(String name, {BrowserTab? tab}) {
+    if (tab == null && !canOpenTab) return null;
+    final TabGroup group = TabGroup(
+      id: 'g${_nextGroupId++}',
+      name: name.trim().isEmpty ? 'Groupe' : name.trim(),
+      colorIndex: _groups.length % TabGroup.colorCount,
+    );
+    _groups.add(group);
+    if (tab != null) {
+      addToGroup(tab, group);
+    } else {
+      newTab(group: group);
+    }
+    return group;
+  }
+
+  void addToGroup(BrowserTab tab, TabGroup group) {
+    if (tab.isPrivate) return;
+    tab.groupId = group.id;
+    _dropEmptyGroups();
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void removeFromGroup(BrowserTab tab) {
+    tab.groupId = null;
+    _dropEmptyGroups();
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void renameGroup(TabGroup group, String name) {
+    if (name.trim().isEmpty) return;
+    group.name = name.trim();
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void setGroupColor(TabGroup group, int colorIndex) {
+    group.colorIndex = colorIndex.clamp(0, TabGroup.colorCount - 1);
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  /// Supprime le groupe ; ses onglets restent ouverts, sans groupe.
+  void ungroup(TabGroup group) {
+    for (final BrowserTab tab in tabsIn(group)) {
+      tab.groupId = null;
+    }
+    _groups.remove(group);
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  /// Ferme tous les onglets du groupe (le groupe disparaît avec eux).
+  void closeGroup(TabGroup group) => closeTabs(tabsIn(group));
+
+  void _dropEmptyGroups() {
+    _groups.removeWhere((TabGroup g) => !_tabs.any((BrowserTab t) => t.groupId == g.id));
+  }
+
   // ---------------------------------------------------------------- historique
 
   Future<void> recordVisit(BrowserTab tab) async {
@@ -240,9 +368,17 @@ class BrowserController extends ChangeNotifier {
     final List<BrowserTab> saved = _tabs.where((BrowserTab t) => !t.isPrivate).toList();
     final int shown = saved.indexOf(current);
     return TabSession(
-      tabs: [for (final BrowserTab t in saved) SavedTab(url: t.url, title: t.title)],
+      tabs: [
+        for (final BrowserTab t in saved)
+          SavedTab(url: t.url, title: t.title, lastActive: t.lastActiveAt, groupId: t.groupId),
+      ],
       // Onglet privé affiché : on rouvrira le dernier onglet normal
       currentIndex: shown >= 0 ? shown : (saved.isEmpty ? 0 : saved.length - 1),
+      groups: [
+        for (final TabGroup g in _groups)
+          if (saved.any((BrowserTab t) => t.groupId == g.id))
+            SavedGroup(id: g.id, name: g.name, colorIndex: g.colorIndex),
+      ],
     );
   }
 
