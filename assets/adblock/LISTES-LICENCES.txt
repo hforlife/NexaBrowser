@@ -1,0 +1,22 @@
+Listes de filtres embarquées dans NexaBrowser
+=============================================
+
+easylist.txt et easyprivacy.txt
+  Source : The EasyList authors (https://easylist.to/)
+  Licence : double licence, au choix GNU GPL version 3 (ou ultérieure) ou
+  Creative Commons Attribution-ShareAlike 3.0 Unported (ou ultérieure).
+  NexaBrowser les redistribue sans modification, sous la licence CC BY-SA 3.0 :
+  https://creativecommons.org/licenses/by-sa/3.0/
+  Texte des licences : https://easylist.to/pages/licence.html
+
+hosts.txt
+  Petite liste de domaines publicitaires écrite pour NexaBrowser.
+
+Les autres listes proposées dans Extensions (Liste FR, uBlock filters,
+Peter Lowe, EasyList Cookie List, Fanboy's Annoyance List) ne sont pas
+embarquées : l'app les télécharge depuis le site de leurs auteurs quand
+l'utilisateur les active, et chacune reste sous sa propre licence.
+
+Moteur de blocage : adblock-rust de Brave Software, licence Mozilla Public
+License 2.0 (https://github.com/brave/adblock-rust), utilisé sans modification
+via la bibliothèque native/adblock.

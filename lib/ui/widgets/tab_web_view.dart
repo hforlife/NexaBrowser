@@ -11,7 +11,9 @@ import '../../core/constants.dart';
 import '../../core/intent_uri.dart';
 import '../../core/theme.dart';
 import '../../models/detected_media.dart';
+import '../../services/adblock/adblock_engine.dart';
 import '../../services/adblock/adblock_service.dart';
+import '../../services/adblock/cosmetic_script.dart';
 import '../../services/link_service.dart';
 import '../../services/media_detector.dart';
 import '../../services/settings_service.dart';
@@ -70,6 +72,9 @@ class _TabWebViewState extends State<TabWebView> {
   /// au lieu de rester blanche.
   String? _initialUrl;
   bool _lastAdblock = true;
+
+  /// Règles cosmétiques de la page affichée (null : rien à cacher).
+  CosmeticRules? _cosmetic;
   bool _lastDesktop = false;
   bool _initialized = false;
 
@@ -214,9 +219,18 @@ class _TabWebViewState extends State<TabWebView> {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
           forMainFrameOnly: false, // lecteurs vidéo souvent dans des iframes
         ),
+        // Masquage cosmétique générique (règles « ##.classe » des listes)
+        UserScript(
+          source: genericCosmeticScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        ),
       ]),
       onWebViewCreated: (InAppWebViewController controller) {
         _tab.webController = controller;
+        controller.addJavaScriptHandler(
+          handlerName: cosmeticJsHandler,
+          callback: _onGenericCosmetic,
+        );
         controller.addJavaScriptHandler(
           handlerName: AppConstants.mediaJsHandler,
           callback: (List<dynamic> args) {
@@ -231,6 +245,7 @@ class _TabWebViewState extends State<TabWebView> {
       },
       onLoadStart: (InAppWebViewController controller, WebUri? url) {
         if (url != null) _tab.onPageStarted(url.toString());
+        _cosmetic = url == null ? null : _cosmeticRulesFor(url.toString());
         if (_measure) _stats.start();
       },
       onLoadStop: (InAppWebViewController controller, WebUri? url) async {
@@ -242,10 +257,12 @@ class _TabWebViewState extends State<TabWebView> {
           if (summary != null) debugPrint(summary);
         }
         await _refreshNavigation(controller);
-        final String? cosmeticCss = _settings.adblockEnabled ? _adblock.cosmeticCssFor(_tab.site) : null;
-        if (cosmeticCss != null) await controller.injectCSSCode(source: cosmeticCss);
+        // Seconde application (au cas où la page a remplacé son <head>)
+        await _applyPageCosmetic(controller);
         await _browser.recordVisit(_tab);
       },
+      // Règles propres à la page, dès que son contenu commence à s'afficher
+      onPageCommitVisible: (InAppWebViewController controller, WebUri? url) => _applyPageCosmetic(controller),
       onRenderProcessGone: (InAppWebViewController controller, RenderProcessGoneDetail detail) {
         final bool shown = _browser.current == _tab;
         debugPrint('Moteur de rendu arrêté (plantage : ${detail.didCrash}) · onglet ${_tab.id}');
@@ -314,12 +331,56 @@ class _TabWebViewState extends State<TabWebView> {
     final bool isMainFrame = request.isForMainFrame ?? false;
     // La page elle-même n'est jamais bloquée ; les exceptions par site sont
     // appliquées par le service
-    if (_settings.adblockEnabled && !isMainFrame && _adblock.shouldBlock(request.url, pageSite: _tab.site)) {
+    if (_settings.adblockEnabled &&
+        !isMainFrame &&
+        _adblock.shouldBlock(
+          request.url,
+          pageUrl: _tab.url,
+          pageSite: _tab.site,
+          type: AdblockRequestType.guess(request.url, accept: _header(request, 'accept')),
+        )) {
       _tab.incrementBlocked();
       // Réponse vide : la publicité n'est jamais téléchargée
       return WebResourceResponse(contentType: 'text/plain', data: Uint8List(0));
     }
     return null; // requête normale
+  }
+
+  static String? _header(WebResourceRequest request, String name) {
+    final Map<String, String>? headers = request.headers;
+    if (headers == null) return null;
+    for (final MapEntry<String, String> h in headers.entries) {
+      if (h.key.toLowerCase() == name) return h.value;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------- masquage cosmétique
+
+  CosmeticRules? _cosmeticRulesFor(String url) {
+    if (!_settings.adblockEnabled) return null;
+    final Uri? uri = Uri.tryParse(url);
+    if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) return null;
+    return _adblock.cosmeticFor(url, pageSite: _tab.site);
+  }
+
+  Future<void> _applyPageCosmetic(InAppWebViewController controller) async {
+    final CosmeticRules? rules = _cosmetic;
+    if (rules == null || rules.hide.isEmpty) return;
+    await controller.evaluateJavascript(source: pageCosmeticScript(CosmeticRules.css(rules.hide)));
+  }
+
+  /// Le script de la page envoie ses classes et identifiants : on répond par
+  /// la feuille de style des règles génériques qui les visent.
+  String? _onGenericCosmetic(List<dynamic> args) {
+    final CosmeticRules? rules = _cosmetic;
+    if (rules == null || rules.genericHide || args.isEmpty) return null;
+    final Object? data = args.first;
+    if (data is! Map) return null;
+    List<String> strings(Object? v) =>
+        v is List ? v.whereType<String>().where((String s) => s.length < 200).take(5000).toList() : const [];
+    final List<String> selectors = _adblock.genericSelectors(strings(data['classes']), strings(data['ids']), rules);
+    return selectors.isEmpty ? null : CosmeticRules.css(selectors);
   }
 
   Future<void> _refreshNavigation(InAppWebViewController controller) async {

@@ -21,6 +21,7 @@ dependencies:
   http: ^1.2.2
   # Liens vers d'autres apps (WhatsApp, téléphone, e-mail…)
   url_launcher: ^6.3.1
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:

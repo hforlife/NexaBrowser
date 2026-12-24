@@ -38,7 +38,7 @@ class BlocklistAutoUpdater {
     if (!await network.isUnmetered()) return false;
     try {
       final int count = await adblock.updateFromRemote();
-      debugPrint('Adblock : liste mise à jour automatiquement ($count domaines)');
+      debugPrint('Adblock : listes mises à jour automatiquement ($count règles)');
       return true;
     } catch (e) {
       // Nouvel essai au prochain lancement

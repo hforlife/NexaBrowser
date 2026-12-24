@@ -77,6 +77,40 @@ android {
     }
 }
 
+// --------------------------------------------------------------------------
+// Bloqueur de publicités : bibliothèque Rust (native/adblock, adblock-rust de
+// Brave) compilée pour chaque architecture avec cargo-ndk, puis embarquée comme
+// bibliothèque native (libnexa_adblock.so). Gradle ne la recompile que si le
+// code Rust a changé.
+// Prérequis : Rust (rustup), les cibles Android et cargo-ndk, voir le README.
+val rustCrateDir = rootProject.file("../native/adblock")
+val rustJniLibsDir = layout.buildDirectory.dir("rustJniLibs")
+
+val buildRustAdblock by tasks.registering(Exec::class) {
+    description = "Compile le moteur de blocage Rust pour Android"
+    val home = System.getProperty("user.home")
+    val cargo = file("$home/.cargo/bin/cargo").takeIf { it.exists() }?.path ?: "cargo"
+    workingDir = rustCrateDir
+    inputs.dir(rustCrateDir.resolve("src"))
+    inputs.file(rustCrateDir.resolve("Cargo.toml"))
+    inputs.file(rustCrateDir.resolve("Cargo.lock"))
+    outputs.dir(rustJniLibsDir)
+    doFirst {
+        environment("ANDROID_NDK_HOME", android.ndkDirectory.absolutePath)
+        environment("PATH", "$home/.cargo/bin" + File.pathSeparator + System.getenv("PATH"))
+    }
+    commandLine(
+        cargo, "ndk",
+        "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64",
+        "-P", "24",
+        "-o", rustJniLibsDir.get().asFile.absolutePath,
+        "build", "--release", "--lib",
+    )
+}
+
+android.sourceSets.getByName("main").jniLibs.srcDir(rustJniLibsDir)
+tasks.named("preBuild") { dependsOn(buildRustAdblock) }
+
 flutter {
     source = "../.."
 }

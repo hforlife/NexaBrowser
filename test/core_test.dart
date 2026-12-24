@@ -84,7 +84,7 @@ doubleclick.net   # inline
       final DomainSetEngine engine = DomainSetEngine(domains);
       expect(engine.ruleCount, 2);
       bool blocks(String url) =>
-          engine.shouldBlock(AdblockRequest(url: Uri.parse(url), pageSite: 'site.ml'));
+          engine.shouldBlock(AdblockRequest(url: Uri.parse(url), pageUrl: 'https://site.ml/', pageSite: 'site.ml'));
       expect(blocks('https://Stats.G.DoubleClick.net/pixel.gif'), isTrue);
       expect(blocks('https://site.ml/app.js'), isFalse);
       expect(blocks('data:image/png;base64,AAAA'), isFalse);

@@ -9,7 +9,8 @@ on:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Compilation Rust pour 3 architectures Android : quelques minutes de plus
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +25,19 @@ jobs:
 
       - name: Analyse (les avertissements « info » font aussi échouer)
         run: flutter analyze --fatal-infos
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Moteur de blocage Rust (tests, puis bibliothèque pour les tests Dart)
+        run: |
+          cargo test --manifest-path native/adblock/Cargo.toml
+          cargo build --release --lib --manifest-path native/adblock/Cargo.toml
 
       - name: Tests
         run: flutter test

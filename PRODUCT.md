@@ -20,6 +20,9 @@ The savings are shown to the user in the unit of their data bundle: megabytes sa
 - Private tabs: no history and no cache, but cookies are shared with normal tabs.
 - Downloads go to Download/NexaBrowser. YouTube videos may not be offered for download (Google Play rule).
 - Can be set as the default browser, and receives shared links.
+- Ad blocker (user request, 2026-12-24): the adblock-rust engine (Brave, MPL 2.0) reads uBlock Origin / EasyList filter syntax. It is on by default and can be switched off in Extensions, or per site.
+  - EasyList and EasyPrivacy are bundled (CC BY-SA 3.0, credited to « The EasyList authors »). The other lists are downloaded from their authors when enabled.
+  - It is not uBlock Origin itself: Android WebView cannot run browser extensions, and uBO scriptlets are not applied. The app must not use the uBlock Origin name for itself; « compatible avec les listes de uBlock Origin » is the allowed wording.
 - All interface text is in French.
 - Site icons are not downloaded (it would cost data): sites are shown as coloured initials.
 

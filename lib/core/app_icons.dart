@@ -51,7 +51,9 @@ class AppIcons {
   static const IconData color = IconData(0xe5b8, fontFamily: _regular); // swatches
   static const IconData tabSettings = IconData(0xe434, fontFamily: _regular); // slidersHorizontal
 
-  // Bloqueur
+  // Bloqueur et extensions
+  static const IconData extensions = IconData(0xe596, fontFamily: _regular); // puzzlePiece
+  static const IconData filterList = IconData(0xe2f4, fontFamily: _regular); // listDashes
   static const IconData shield = IconData(0xe40c, fontFamily: _regular); // shieldCheck
   static const IconData shieldActive = IconData(0xe40c, fontFamily: _fill); // shieldCheck
   static const IconData shieldOff = IconData(0xe410, fontFamily: _regular); // shieldSlash

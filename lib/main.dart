@@ -36,7 +36,7 @@ Future<void> main() async {
   final AdblockStats stats = AdblockStats();
   await Future.wait([db.open(), settings.load(), exceptions.load(), stats.load()]);
 
-  final AdblockService adblock = AdblockService(exceptions: exceptions, stats: stats);
+  final AdblockService adblock = AdblockService(exceptions: exceptions, stats: stats, settings: settings);
   final BlocklistAutoUpdater autoUpdater =
       BlocklistAutoUpdater(adblock: adblock, settings: settings, network: NetworkInfo());
   // Pas d'attente : la liste complète (≈ 150 000 domaines) se charge dans un

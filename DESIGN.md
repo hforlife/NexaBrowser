@@ -63,9 +63,12 @@ Strategy: **Restrained**. Neutral surfaces plus one accent.
   - Tab cards (max 240 dp wide) show site, title on 3 lines and state (« Affiché », « En veille », « Chargement… »). Swipe to close; long-press to put the tab in a group or take it out.
   - **Inactive tabs**, as in Chrome: normal tabs not shown for N days are collapsed into an « Onglets inactifs » block at the top of the first sheet, with « Tout restaurer » and « Tout fermer ». N is 7, 14, 21 (default) or never, set in Paramètres › Onglets.
   - **Groups**: each has a name and one of 6 colours. A group card lists its first 3 tabs. Its screen allows renaming, changing the colour, ungrouping, closing the group and opening a new tab in it. A group never exists without tabs, and private tabs never join a group.
-- **Menu**: the current page (initial, title, address), then 9 tiles laid out like Android quick settings.
+- **Menu**: a header with the current page (initial, title, address), or « Menu » on the start page, and a tonal settings button on the right. Below it, 9 tiles laid out like Android quick settings: new tab, private tab, bookmark, bookmarks, history, downloads, **Extensions**, desktop version, data saver.
   - Toggle tiles fill with `primaryContainer` and spell out « Activée » / « Désactivée ».
   - Everything fits without scrolling.
+- **Extensions**: one card per built-in extension, with its own on/off switch. Today there is only the ad blocker.
+  - The card shows « Compatible avec les listes de uBlock Origin », the number of active rules and the savings.
+  - Below the card: blocker options (hide ad slots, allowed sites), the filter lists as switches with their state (« Intégrée à l'app », « Mise à jour : … », « Téléchargée à l'activation »), updates, and the credits and licences.
 - **Shield sheet**:
   - the site and what was blocked on this page;
   - the per-site switch;
