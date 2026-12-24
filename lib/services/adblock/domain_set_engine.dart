@@ -25,9 +25,16 @@ class DomainSetEngine implements AdblockEngine {
     return host.isNotEmpty && isHostInSet(host.toLowerCase(), _domains);
   }
 
-  /// Une liste de domaines n'a pas de règles par site : CSS générique.
+  /// Une liste de domaines n'a pas de règles par site : sélecteurs génériques fixes.
   @override
-  String cosmeticCss(String pageSite) => genericCosmeticCss;
+  CosmeticRules cosmeticFor(String pageUrl) =>
+      const CosmeticRules(hide: genericCosmeticSelectors, genericHide: true);
+
+  @override
+  List<String> genericSelectors(List<String> classes, List<String> ids, CosmeticRules page) => const <String>[];
+
+  @override
+  void dispose() {}
 
   @override
   Iterable<String> domainsForNativeRules(int limit) => _domains.take(limit);
@@ -79,11 +86,20 @@ class DomainSetEngine implements AdblockEngine {
   }
 }
 
-/// CSS injecté pour masquer les emplacements publicitaires restés vides.
-const String genericCosmeticCss = '''
-[id^="google_ads"], [id^="div-gpt-ad"], ins.adsbygoogle, iframe[src*="doubleclick"],
-.adsbygoogle, .ad-banner, .ad-container, .ad-slot, .advertisement, .adsbox,
-[class*="sponsored-ad"], [aria-label="Advertisement"], [data-ad-slot] {
-  display: none !important;
-}
-''';
+/// Emplacements publicitaires courants, cachés quand seul le moteur par
+/// domaines est disponible.
+const List<String> genericCosmeticSelectors = [
+  '[id^="google_ads"]',
+  '[id^="div-gpt-ad"]',
+  'ins.adsbygoogle',
+  'iframe[src*="doubleclick"]',
+  '.adsbygoogle',
+  '.ad-banner',
+  '.ad-container',
+  '.ad-slot',
+  '.advertisement',
+  '.adsbox',
+  '[class*="sponsored-ad"]',
+  '[aria-label="Advertisement"]',
+  '[data-ad-slot]',
+];

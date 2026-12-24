@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants.dart';
+import 'adblock/filter_lists.dart';
 
 /// Réglages de l'utilisateur, persistés et observables.
 class SettingsService extends ChangeNotifier {
@@ -14,6 +15,9 @@ class SettingsService extends ChangeNotifier {
   static const String _kAutoplayVideos = 'autoplay_videos';
   static const String _kDownloadPermissionsAsked = 'download_permissions_asked';
   static const String _kShowRecentSites = 'show_recent_sites';
+  static const String _kFilterLists = 'adblock_filter_lists';
+  static const String _kCosmeticFiltering = 'adblock_cosmetic';
+  static const String _kFilterListsUpdated = 'adblock_lists_updated';
   static const String _kInactiveTabDays = 'inactive_tab_days';
 
   /// Délais proposés avant qu'un onglet non consulté passe dans « Onglets inactifs » (0 = jamais).
@@ -58,6 +62,32 @@ class SettingsService extends ChangeNotifier {
   bool get downloadPermissionsAsked => _prefs.getBool(_kDownloadPermissionsAsked) ?? false;
   set downloadPermissionsAsked(bool value) =>
       _set(() => _prefs.setBool(_kDownloadPermissionsAsked, value));
+
+  /// Listes de filtres actives (Extensions › Bloqueur de publicités).
+  Set<String> get enabledFilterLists {
+    final List<String>? saved = _prefs.getStringList(_kFilterLists);
+    if (saved == null) return defaultFilterListIds;
+    // Listes retirées du catalogue depuis : ignorées
+    return {for (final String id in saved) if (filterListById(id) != null) id};
+  }
+
+  set enabledFilterLists(Set<String> value) =>
+      _set(() => _prefs.setStringList(_kFilterLists, (value.toList()..sort())));
+
+  /// Cacher les emplacements de publicités restés vides et les éléments
+  /// visés par les règles « ## » des listes.
+  bool get cosmeticFiltering => _prefs.getBool(_kCosmeticFiltering) ?? true;
+  set cosmeticFiltering(bool value) => _set(() => _prefs.setBool(_kCosmeticFiltering, value));
+
+  /// Dernière mise à jour réussie des listes de filtres (null : jamais).
+  DateTime? get filterListsUpdatedAt {
+    final int? ms = _prefs.getInt(_kFilterListsUpdated);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  set filterListsUpdatedAt(DateTime? value) => _set(() => value == null
+      ? _prefs.remove(_kFilterListsUpdated)
+      : _prefs.setInt(_kFilterListsUpdated, value.millisecondsSinceEpoch));
 
   /// Afficher les derniers sites visités sur la page d'accueil.
   bool get showRecentSites => _prefs.getBool(_kShowRecentSites) ?? true;

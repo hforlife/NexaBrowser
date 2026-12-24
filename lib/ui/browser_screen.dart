@@ -11,6 +11,7 @@ import '../state/browser_controller.dart';
 import '../state/browser_tab.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/downloads_screen.dart';
+import 'screens/extensions_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tabs_screen.dart';
@@ -390,9 +391,16 @@ class _MainMenu extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!tab.isStartPage) ...[
-                Row(
-                  children: [
+              Row(
+                children: [
+                  if (tab.isStartPage)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text('Menu', style: Theme.of(context).textTheme.titleMedium),
+                      ),
+                    )
+                  else ...[
                     SiteMonogram(title: tab.title, url: tab.url, size: 40),
                     const SizedBox(width: 12),
                     Expanded(
@@ -409,18 +417,20 @@ class _MainMenu extends StatelessWidget {
                             UrlUtils.displayUrl(tab.url),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-              ],
+                  IconButton.filledTonal(
+                    tooltip: 'Paramètres',
+                    icon: const Icon(AppIcons.settings),
+                    onPressed: () => push(const SettingsScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               _TileGrid(
                 children: [
                   _MenuTile(icon: AppIcons.add, label: 'Nouvel onglet', onTap: newTab),
@@ -466,9 +476,9 @@ class _MainMenu extends StatelessWidget {
                     onTap: () => settings.dataSaver = !settings.dataSaver,
                   ),
                   _MenuTile(
-                    icon: AppIcons.settings,
-                    label: 'Paramètres',
-                    onTap: () => push(const SettingsScreen()),
+                    icon: AppIcons.extensions,
+                    label: 'Extensions',
+                    onTap: () => push(const ExtensionsScreen()),
                   ),
                 ],
               ),

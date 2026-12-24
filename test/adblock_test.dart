@@ -1,16 +1,37 @@
 // Tests du bloqueur : exceptions par site, statistiques, mise à jour
 // automatique, service complet et compteur de l'onglet : « flutter test ».
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexa_browser/core/constants.dart';
 import 'package:nexa_browser/core/formatters.dart';
 import 'package:nexa_browser/core/url_utils.dart';
 import 'package:nexa_browser/services/adblock/adblock_service.dart';
 import 'package:nexa_browser/services/adblock/adblock_stats.dart';
 import 'package:nexa_browser/services/adblock/blocklist_auto_updater.dart';
+import 'package:nexa_browser/services/adblock/native/adblock_ffi.dart';
 import 'package:nexa_browser/services/adblock/site_exceptions.dart';
+import 'package:nexa_browser/services/settings_service.dart';
 import 'package:nexa_browser/state/browser_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Fichiers de l'app remplacés par des textes de test.
+class _TextAssets extends CachingAssetBundle {
+  _TextAssets(this.files);
+
+  final Map<String, String> files;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final String? text = files[key];
+    if (text == null) throw FlutterError('Fichier absent : $key');
+    return ByteData.sublistView(utf8.encode(text));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,44 +116,52 @@ void main() {
     });
   });
 
-  group('AdblockService', () {
-    setUp(() {
-      // Liste embarquée remplacée par une liste de test
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMessageHandler('flutter/assets', (ByteData? message) async {
-        return ByteData.sublistView(Uint8List.fromList('0.0.0.0 doubleclick.net\nadnxs.com\n'.codeUnits));
-      });
-      // Pas de liste téléchargée
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (MethodCall call) async => '/chemin/inexistant',
-      );
+  group('AdblockService sans bibliothèque native (repli par domaines)', () {
+    late Directory storage;
+
+    setUp(() async {
+      storage = await Directory.systemTemp.createTemp('nexa_adblock_test');
+      AdblockNative.resetForTests();
+    });
+    tearDown(() async {
+      AdblockNative.resetForTests();
+      await storage.delete(recursive: true);
     });
 
     Future<AdblockService> loadedService() async {
+      final SettingsService settings = SettingsService();
       final SiteExceptions exceptions = SiteExceptions();
       final AdblockStats stats = AdblockStats();
-      await Future.wait([exceptions.load(), stats.load()]);
-      final AdblockService service = AdblockService(exceptions: exceptions, stats: stats);
+      await Future.wait([settings.load(), exceptions.load(), stats.load()]);
+      final AdblockService service = AdblockService(
+        exceptions: exceptions,
+        stats: stats,
+        settings: settings,
+        assets: _TextAssets({AppConstants.bundledBlocklistAsset: '0.0.0.0 doubleclick.net\nadnxs.com\n'}),
+        storageDirectory: () async => storage,
+        nativeLibraryPath: '/chemin/inexistant/libnexa_adblock.so',
+      );
       await service.load();
       return service;
     }
 
     test('bloque, compte et respecte les exceptions', () async {
       final AdblockService service = await loadedService();
+      expect(service.usesNativeEngine, isFalse);
       expect(service.ruleCount, 2);
 
       final Uri ad = Uri.parse('https://securepubads.g.doubleclick.net/tag.js');
-      expect(service.shouldBlock(ad, pageSite: 'maliweb.net'), isTrue);
-      expect(service.shouldBlock(Uri.parse('https://maliweb.net/app.js'), pageSite: 'maliweb.net'), isFalse);
+      bool blocks(Uri url, String site) => service.shouldBlock(url, pageUrl: 'https://$site/', pageSite: site);
+      expect(blocks(ad, 'maliweb.net'), isTrue);
+      expect(blocks(Uri.parse('https://maliweb.net/app.js'), 'maliweb.net'), isFalse);
       expect(service.stats.blockedTotal, 1);
 
       await service.exceptions.add('maliweb.net');
-      expect(service.shouldBlock(ad, pageSite: 'maliweb.net'), isFalse);
-      expect(service.cosmeticCssFor('maliweb.net'), isNull);
+      expect(blocks(ad, 'maliweb.net'), isFalse);
+      expect(service.cosmeticFor('https://maliweb.net/', pageSite: 'maliweb.net'), isNull);
       // Les autres sites restent protégés
-      expect(service.shouldBlock(ad, pageSite: 'autre.ml'), isTrue);
-      expect(service.cosmeticCssFor('autre.ml'), isNotNull);
+      expect(blocks(ad, 'autre.ml'), isTrue);
+      expect(service.cosmeticFor('https://autre.ml/', pageSite: 'autre.ml')?.hide, isNotEmpty);
     });
   });
 

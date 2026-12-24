@@ -5,9 +5,8 @@ import '../../app_scope.dart';
 import '../../core/constants.dart';
 import '../../core/formatters.dart';
 import '../../services/adblock/adblock_service.dart';
-import '../../services/adblock/adblock_stats.dart';
 import '../../services/settings_service.dart';
-import 'adblock_exceptions_screen.dart';
+import 'extensions_screen.dart';
 import '../../core/app_icons.dart';
 
 /// Paramètres du navigateur.
@@ -19,32 +18,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  Future<void> _updateBlocklist(AdblockService adblock) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      final int count = await adblock.updateFromRemote();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Liste mise à jour : ${Formatters.count(count)} domaines bloqués')),
-      );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Mise à jour impossible : $e')));
-    }
-  }
-
-  Future<void> _resetStats(AdblockStats stats) async {
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Remettre les statistiques à zéro ?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remettre à zéro')),
-        ],
-      ),
-    );
-    if (ok == true) await stats.reset();
-  }
-
   Future<void> _clearBrowsingData() async {
     final AppScope scope = AppScope.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -69,16 +42,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     messenger.showSnackBar(const SnackBar(content: Text('Données de navigation effacées')));
   }
 
-  String _blocklistSubtitle(AdblockService adblock) {
-    if (adblock.isLoadingFullList) return 'Chargement de la liste complète…';
-    if (adblock.isUpdating) return 'Téléchargement de la liste…';
-    final DateTime? lastUpdate = adblock.lastUpdate;
-    if (lastUpdate == null) {
-      return 'Liste de base intégrée (≈ 1 Mo à télécharger pour la liste complète)';
-    }
-    return 'Dernière mise à jour : ${Formatters.relativeDate(lastUpdate)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final AppScope scope = AppScope.of(context);
@@ -88,7 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Paramètres')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([settings, adblock, adblock.stats, adblock.exceptions]),
+        listenable: Listenable.merge([settings, adblock]),
         builder: (BuildContext context, _) => ListView(
           children: [
             const _Section('Recherche'),
@@ -105,49 +68,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const _Section('Confidentialité et publicités'),
-            SwitchListTile(
-              secondary: const Icon(AppIcons.shield),
-              title: const Text('Bloquer les publicités et traqueurs'),
-              subtitle: Text('${Formatters.count(adblock.ruleCount)} domaines dans la liste'),
-              value: settings.adblockEnabled,
-              onChanged: (bool v) => settings.adblockEnabled = v,
-            ),
             ListTile(
-              leading: const Icon(AppIcons.update),
-              title: const Text('Mettre à jour la liste de blocage'),
-              subtitle: Text(_blocklistSubtitle(adblock)),
-              trailing: adblock.isBusy
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : null,
-              onTap: adblock.isBusy ? null : () => _updateBlocklist(adblock),
-            ),
-            SwitchListTile(
-              secondary: const Icon(AppIcons.autoUpdate),
-              title: const Text('Mise à jour automatique'),
-              subtitle: const Text('Une fois par semaine, en Wi-Fi uniquement'),
-              value: settings.blocklistAutoUpdate,
-              onChanged: settings.adblockEnabled ? (bool v) => settings.blocklistAutoUpdate = v : null,
-            ),
-            ListTile(
-              leading: const Icon(AppIcons.allowedSites),
-              title: const Text('Sites autorisés'),
-              subtitle: Text(adblock.exceptions.sites.isEmpty
-                  ? 'Aucun : publicités bloquées partout'
-                  : '${adblock.exceptions.sites.length} site(s) où les publicités sont autorisées'),
+              leading: const Icon(AppIcons.extensions),
+              title: const Text('Extensions'),
+              subtitle: Text(settings.adblockEnabled
+                  ? 'Bloqueur de publicités activé · ${Formatters.count(adblock.ruleCount)} règles'
+                  : 'Bloqueur de publicités désactivé'),
               trailing: const Icon(AppIcons.chevronRight),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AdblockExceptionsScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(AppIcons.stats),
-              title: Text('${Formatters.count(adblock.stats.blockedTotal)} publicités et traqueurs bloqués'),
-              subtitle: Text('Depuis le ${Formatters.date(adblock.stats.since)} · '
-                  '≈ ${Formatters.bytes(adblock.stats.estimatedBytesSaved)} économisés (estimation)'),
-              trailing: IconButton(
-                tooltip: 'Remettre à zéro',
-                icon: const Icon(AppIcons.reset),
-                onPressed: () => _resetStats(adblock.stats),
+                MaterialPageRoute<void>(builder: (_) => const ExtensionsScreen()),
               ),
             ),
             ListTile(

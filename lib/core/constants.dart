@@ -20,11 +20,8 @@ class AppConstants {
   /// Nombre maximum d'entrées d'historique conservées.
   static const int maxHistoryEntries = 2000;
 
-  /// Liste de blocage distante (format « hosts », licence MIT).
-  static const String remoteBlocklistUrl =
-      'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts';
-
-  /// Liste de blocage embarquée dans l'app.
+  /// Petite liste de domaines embarquée : blocage immédiat au démarrage,
+  /// avant que le moteur complet soit prêt.
   static const String bundledBlocklistAsset = 'assets/adblock/hosts.txt';
 
   /// Nom du gestionnaire JS appelé par le script de détection vidéo.

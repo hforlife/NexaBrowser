@@ -1,0 +1,21 @@
+[package]
+name = "nexa_adblock"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Moteur de blocage de NexaBrowser : adblock-rust (Brave) exposé à Dart par FFI"
+license = "MPL-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+adblock = "0.14"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
