@@ -16,7 +16,6 @@ class MediaSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context, BrowserTab tab) => showModalBottomSheet<void>(
         context: context,
-        showDragHandle: true,
         isScrollControlled: true,
         builder: (_) => MediaSheet(tab: tab),
       );
@@ -36,7 +35,7 @@ class MediaSheet extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
-                  '${items.length} média${items.length > 1 ? 's' : ''} détecté${items.length > 1 ? 's' : ''}',
+                  '${items.length} média${items.length > 1 ? 's' : ''} sur cette page',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -44,7 +43,7 @@ class MediaSheet extends StatelessWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
                   itemBuilder: (BuildContext context, int i) => _MediaTile(media: items[i]),
                 ),
               ),
@@ -111,8 +110,18 @@ class _MediaTile extends StatelessWidget {
       if (media.contentLength != null) Formatters.bytes(media.contentLength),
     ].where((s) => s.isNotEmpty).join(' · ');
 
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(_icon),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(_icon, color: scheme.onSurfaceVariant),
+      ),
       title: Text(_fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: IconButton.filledTonal(

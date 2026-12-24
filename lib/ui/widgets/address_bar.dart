@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../core/theme.dart';
 import '../../core/url_utils.dart';
 import '../../services/adblock/adblock_service.dart';
 import '../../services/settings_service.dart';
@@ -89,50 +90,56 @@ class _AddressBarState extends State<AddressBar> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final BrowserTab tab = widget.tab;
     final bool secure = tab.url.startsWith('https://');
+    final bool editing = _focus.hasFocus;
 
     final Widget leading = tab.isPrivate
-        ? Icon(Icons.privacy_tip_outlined, size: 20, color: scheme.tertiary)
+        ? Icon(Icons.privacy_tip_outlined, size: 20, color: scheme.primary)
         : Icon(
-            tab.url.isEmpty ? Icons.search : (secure ? Icons.lock_outline : Icons.lock_open),
+            tab.url.isEmpty || editing ? Icons.search : (secure ? Icons.lock_outline : Icons.lock_open),
             size: 18,
-            color: tab.url.isEmpty || secure ? scheme.onSurfaceVariant : scheme.error,
+            color: tab.url.isEmpty || secure || editing ? scheme.onSurfaceVariant : scheme.error,
+            semanticLabel: tab.url.isEmpty || editing
+                ? null
+                : (secure ? 'Connexion sécurisée' : 'Connexion non sécurisée'),
           );
 
+    final Widget? trailing = editing
+        ? IconButton(
+            tooltip: 'Effacer',
+            icon: const Icon(Icons.close, size: 20),
+            onPressed: _controller.clear,
+          )
+        : tab.isStartPage
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _ShieldButton(tab: tab),
+                  IconButton(
+                    tooltip: tab.isLoading ? 'Arrêter' : 'Actualiser',
+                    icon: Icon(tab.isLoading ? Icons.close : Icons.refresh, size: 22),
+                    onPressed: widget.onReloadOrStop,
+                  ),
+                ],
+              );
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              onSubmitted: _submit,
-              decoration: InputDecoration(
-                hintText: 'Rechercher ou saisir une adresse',
-                prefixIcon: Padding(padding: const EdgeInsets.all(10), child: leading),
-                prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                suffixIcon: _focus.hasFocus
-                    ? IconButton(
-                        tooltip: 'Effacer',
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: _controller.clear,
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          if (!_focus.hasFocus && !tab.isStartPage) ...[
-            _ShieldButton(tab: tab),
-            IconButton(
-              tooltip: tab.isLoading ? 'Arrêter' : 'Actualiser',
-              icon: Icon(tab.isLoading ? Icons.close : Icons.refresh),
-              onPressed: widget.onReloadOrStop,
-            ),
-          ],
-        ],
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.go,
+        autocorrect: false,
+        onSubmitted: _submit,
+        style: Theme.of(context).textTheme.bodyLarge,
+        decoration: InputDecoration(
+          hintText: tab.isPrivate ? 'Recherche privée ou adresse' : 'Rechercher ou saisir une adresse',
+          prefixIcon: Padding(padding: const EdgeInsets.all(10), child: leading),
+          prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          suffixIcon: trailing,
+          suffixIconConstraints: const BoxConstraints(minHeight: 44),
+        ),
       ),
     );
   }
@@ -158,26 +165,48 @@ class _ShieldButton extends StatelessWidget {
         if (!settings.adblockEnabled || tab.site.isEmpty) return const SizedBox.shrink();
         final bool active = adblock.isActiveOn(tab.site);
         final int count = tab.blockedCount;
-        final Color color = active ? scheme.primary : scheme.outline;
+        final bool showCount = active && count > 0;
         return Tooltip(
-          message: active ? '$count publicités et traqueurs bloqués' : 'Bloqueur désactivé sur ce site',
+          message: active
+              ? '$count publicité${count > 1 ? 's' : ''} et traqueur${count > 1 ? 's' : ''} bloqué${count > 1 ? 's' : ''}'
+              : 'Bloqueur désactivé sur ce site',
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(24),
             onTap: () => AdblockSheet.show(context, tab),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(active ? Icons.shield_outlined : Icons.remove_moderator_outlined, size: 18, color: color),
-                  if (active && count > 0) ...[
-                    const SizedBox(width: 2),
-                    Text(
-                      count > 99 ? '99+' : '$count',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
-                    ),
-                  ],
-                ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: EdgeInsets.symmetric(horizontal: showCount ? 8 : 4, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: showCount ? scheme.primaryContainer : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        active ? Icons.shield_outlined : Icons.remove_moderator_outlined,
+                        size: 18,
+                        color: showCount ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                      ),
+                      if (showCount) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          count > 99 ? '99+' : '$count',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onPrimaryContainer,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
